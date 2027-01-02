@@ -302,6 +302,31 @@ public final class TownBudget {
         return true;
     }
 
+    private static final java.util.Map<UUID, long[]> COBBLES = new java.util.concurrent.ConcurrentHashMap<>();   // the day, how much
+
+    /**
+     * [face479] A cobble to spare for the square's bank, that it may have today: the same rule as the plain stone's, out of a heap of it (stoneInAHeap). (A
+     * city owing twenty thousand had twenty thousand of it lying there and bare earth round its square, its works' money gone by the forenoon.)
+     */
+    static boolean cobbleToSpare(net.minecraft.server.level.ServerLevel level, UUID village) {
+        net.minecraft.world.item.ItemStack one = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE);
+        if (!stoneInAHeap(level, village, one)) return false;
+        long[] s = COBBLES.get(village);
+        return s == null || s[0] != Accounts.dayNow() || s[1] < SPARE_A_DAY || mayTake(level, village, one, 1) >= 1;
+    }
+
+    /** [face479] It, out of the stores. */
+    static boolean takeSpareCobble(net.minecraft.server.level.ServerLevel level, Villages.Village v) {
+        if (!cobbleToSpare(level, v.id())) return false;
+        net.minecraft.world.item.Item cobble = net.minecraft.world.item.Items.COBBLESTONE;
+        java.util.function.Supplier<Boolean> take = () -> Crafts.take(level, v, i -> i.is(cobble), 1);
+        if (mayTake(level, v.id(), new net.minecraft.world.item.ItemStack(cobble), 1) >= 1) return take.get();
+        if (!earning(take)) return false;
+        long day = Accounts.dayNow();
+        COBBLES.compute(v.id(), (k, s) -> s == null || s[0] != day ? new long[]{ day, 1 } : new long[]{ day, s[1] + 1 });
+        return true;
+    }
+
     /**
      * [econ51] How many of this thing the stores may let the town's works have now (the rest waits for tomorrow's money):
      * all of them, unless the works pay for it (a builder's load, the town's small works out of the stores) while the town

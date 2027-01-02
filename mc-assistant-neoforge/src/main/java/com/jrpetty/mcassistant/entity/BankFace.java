@@ -47,6 +47,8 @@ final class BankFace {
     private static final int BLOCKS = 2, LOOK = 60;
     /** What the stores keep for the builders before any goes into the bank. */
     static final int KEEP_BRICKS = 128;
+    /** [face479] And of rough stone: past this the bank is faced in cobbles, where there is nothing dressed for it. */
+    static final int KEEP_COBBLES = 768;
 
     /** A column with a bare face: from {@code low} to {@code high}, and where its mason stands. */
     private record Column(int x, int z, int low, int high, BlockPos stand) {}
@@ -63,16 +65,21 @@ final class BankFace {
 
     private static final Map<UUID, Survey> MADE = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> LAID = new ConcurrentHashMap<>();
+    /** [face479] What the work waits on, for the reports. */
+    private static final Map<UUID, String> WAITS = new ConcurrentHashMap<>();
 
     static void resetForTests() {
         MADE.clear();
         LAID.clear();
+        WAITS.clear();
     }
 
     /** The books: what is bare, and what has been faced. */
     static String state(UUID town) {
         Survey s = MADE.get(town);
-        return s == null ? "not looked over yet" : s.bare + " blocks of bare earth, " + LAID.getOrDefault(town, 0) + " faced with stone";
+        if (s == null) return "not looked over yet";
+        String waits = s.bare > 0 ? WAITS.get(town) : null;
+        return s.bare + " blocks of bare earth, " + LAID.getOrDefault(town, 0) + " faced with stone" + (waits == null ? "" : ", " + waits);
     }
 
     /** One visit (TownWork.paving). */
@@ -92,11 +99,14 @@ final class BankFace {
                 s.columns.poll();
                 continue;
             }
+            WAITS.put(id, canPay(level, v) ? "waiting for a hand" : "no stone to spare for it");
             if (!canPay(level, v)) return;
             if (!TownJobs.atWork(level, v, WORKS, c.stand(), "facing the bank of the square with stone")) return;
-            if (!pay(level, v)) return;
+            WAITS.remove(id);
+            Block with = pay(level, v);
+            if (with == null) return;
             for (ItemStack d : Block.getDrops(level.getBlockState(at), level, at, null)) Crafts.store(level, v, d);   // the earth into the stores
-            level.setBlock(at, Blocks.STONE_BRICKS.defaultBlockState(), 3);
+            level.setBlock(at, with.defaultBlockState(), 3);
             TownBlocks.traced(v, at, TownBlocks.Why.TERRAFORM);
             s.bare--;
             laid++;
@@ -113,7 +123,13 @@ final class BankFace {
     }
 
     private static boolean canPay(ServerLevel level, Villages.Village v) {
-        return bricks(level, v) || TownBudget.stoneToSpare(level, v.id());
+        return bricks(level, v) || TownBudget.stoneToSpare(level, v.id()) || cobbles(level, v);
+    }
+
+    /** [face479] A city with twenty thousand of rough stone in its stores left the cut round its square bare earth, for want of bricks. */
+    private static boolean cobbles(ServerLevel level, Villages.Village v) {
+        return Market.stock(level, v.id(), i -> i.is(Items.COBBLESTONE)) > KEEP_COBBLES
+            && (TownBudget.mayTake(level, v.id(), new ItemStack(Items.COBBLESTONE), 1) >= 1 || TownBudget.cobbleToSpare(level, v.id()));
     }
 
     private static boolean bricks(ServerLevel level, Villages.Village v) {
@@ -121,9 +137,13 @@ final class BankFace {
             && TownBudget.mayTake(level, v.id(), new ItemStack(Items.STONE_BRICKS), 1) >= 1;
     }
 
-    /** A brick of the stores', or a stone of theirs dressed into one. */
-    private static boolean pay(ServerLevel level, Villages.Village v) {
-        return bricks(level, v) && Crafts.take(level, v, i -> i.is(Items.STONE_BRICKS), 1) || TownBudget.takeSpareStone(level, v);
+    /** A brick of the stores', or a stone of theirs dressed into one, or a cobble; what it is laid as, or null. */
+    @javax.annotation.Nullable
+    private static Block pay(ServerLevel level, Villages.Village v) {
+        if (bricks(level, v) && Crafts.take(level, v, i -> i.is(Items.STONE_BRICKS), 1) || TownBudget.takeSpareStone(level, v)) return Blocks.STONE_BRICKS;
+        if (!cobbles(level, v)) return null;
+        return TownBudget.mayTake(level, v.id(), new ItemStack(Items.COBBLESTONE), 1) >= 1 && Crafts.take(level, v, i -> i.is(Items.COBBLESTONE), 1)
+            || TownBudget.takeSpareCobble(level, v) ? Blocks.COBBLESTONE : null;
     }
 
     /** The lowest bare earth of this column's face, or null if it is all faced (or may not be). */

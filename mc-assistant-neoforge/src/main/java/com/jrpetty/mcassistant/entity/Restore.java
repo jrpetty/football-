@@ -621,22 +621,58 @@ public final class Restore {
      */
     static final String DOWN = "clearing", DOWN_ROOMS = "clearing/rooms";
 
-    /** Take down up to so many blocks of what was given up, top first, into the stores. Returns how many. */
+    /**
+     * [square479] The hands at it, besides the one in folk's rooms: one, two from sixty folk and three from a hundred and twenty. (A city had seven such
+     * buildings and one pair of hands for the lot; the shell of a terrace stood on half the next town's square for a week.)
+     */
+    static int downHands(int heads) {
+        return handsForTests > 0 ? handsForTests : heads >= 120 ? 3 : heads >= 60 ? 2 : 1;
+    }
+
+    /** Tests: this many hands at it, however small the town; 0 as the town has it. */
+    public static volatile int handsForTests;
+
+    private static String downWorks(int hand) {
+        return hand == 0 ? DOWN : DOWN + "/" + (hand + 1);
+    }
+
+    /** [square479] On a town's square, this one's or another's: what everybody walks past. */
+    private static boolean onASquare(Ledger.Building b) {
+        for (Villages.Village o : Villages.every()) {
+            if (Math.abs(o.centre().getX() - b.anchor().getX()) < com.jrpetty.mcassistant.village.TownPlan.PLAZA + 4 && Math.abs(o.centre().getZ() - b.anchor().getZ()) < com.jrpetty.mcassistant.village.TownPlan.PLAZA + 4) return true;
+        }
+        return false;
+    }
+
+    /** Take down up to so many blocks a hand of what was given up, top first, into the stores. Returns how many. */
     static int clearScaffolds(ServerLevel level, Villages.Village v, int budget) {
         Map<Long, Scaffold> m = of(v.id());
         if (m.isEmpty()) return 0;
+        List<Scaffold> rooms = new ArrayList<>(), rest = new ArrayList<>();
+        // [rubble453] What stands in somebody's rooms by a hand of its own.
+        for (Scaffold s : m.values()) (inAHouse(level, v, s.building()) ? rooms : rest).add(s);
+        int done = down(level, v, m, rooms, DOWN_ROOMS, 0, 1, budget);
+        if (rest.isEmpty()) return done;
+        rest.sort(Comparator.comparingInt((Scaffold s) -> onASquare(s.building()) ? 0 : 1).thenComparingLong(s -> s.since()).thenComparingLong(s -> s.building().anchor().asLong()));
+        int hands = downHands(Villages.headcount(v.id())), size = rest.size();
+        for (int hand = 0; hand < hands; hand++) {
+            // Each its own of them; with fewer of them than hands, two at one, a side of it each.
+            List<Scaffold> its = new ArrayList<>();
+            for (int i = hand % size; i < size; i += hands) its.add(rest.get(i));
+            int sides = size >= hands ? 1 : (hands - hand % size + size - 1) / size;
+            done += down(level, v, m, its, downWorks(hand), hand / size, sides, budget);
+        }
+        return done;
+    }
+
+    /** One hand's share of it: these buildings in turn, of each the blocks on its side. */
+    private static int down(ServerLevel level, Villages.Village v, Map<Long, Scaffold> m, List<Scaffold> its, String works, int side, int sides, int budget) {
         int done = 0;
         boolean noEarth = false;
-        java.util.Set<String> waits = new java.util.HashSet<>();          // (whose hand is on its way)
-        List<Scaffold> all = new ArrayList<>(m.values());
-        // [rubble453] What stands in somebody's rooms first.
-        all.sort(Comparator.comparingInt(s -> inAHouse(level, v, s.building()) ? 0 : 1));
-        for (Scaffold s : all) {
+        for (Scaffold s : its) {
             if (done >= budget) break;
             Ledger.Building b = s.building();
             if (!Land.areaLoaded(level, b.anchor(), 10)) continue;
-            String works = inAHouse(level, v, b) ? DOWN_ROOMS : DOWN;
-            if (waits.contains(works)) continue;
             // Built after all (the same building on the same ground, in the register): nothing to clear.
             boolean standing = false;
             for (Ledger.Building o : Ledger.buildings(v.id())) if (o.anchor().equals(b.anchor()) && o.structure().equals(b.structure())) standing = true;
@@ -658,6 +694,7 @@ public final class Restore {
                 Ledger.Building over = p.getY() < b.anchor().getY() ? null : TownBlocks.buildingAt(level, v, p);
                 if (over != null && stands(v.id(), over)) rooms.add(p);
             }
+            if (sides > 1) left.removeIf(p -> Math.floorMod(Math.floorDiv(p.getX() + p.getZ(), 4), sides) != side);
             left.sort(Comparator.comparingInt((BlockPos p) -> rooms.contains(p) ? 0 : 1).thenComparingInt(p -> -p.getY()));
             for (BlockPos p : left) {
                 if (done >= budget) break;
@@ -671,7 +708,7 @@ public final class Restore {
                 if (hangs) ground = false;
                 if (ground && noEarth) continue;
                 if (ground && Market.stock(level, v.id(), it -> it.is(Items.DIRT)) == 0) { noEarth = true; continue; }
-                if (!TownJobs.atWork(level, v, works, p, "taking down a building given up")) { waits.add(works); break; }
+                if (!TownJobs.atWork(level, v, works, p, "taking down a building given up")) return done;      // (its hand is on the way)
                 // [hands468] (Taken once there is a hand to lay it: a block of earth went out of the stores at every look with nobody there yet.)
                 if (ground && !Crafts.take(level, v, it -> it.is(Items.DIRT), 1)) { noEarth = true; InputWants.want(v.id(), Items.DIRT, Land.LOAD); continue; }   // [earth477]
                 BlockState st = level.getBlockState(p);
@@ -750,7 +787,10 @@ public final class Restore {
             for (int i : there) done += mender(level, v, i, hands, all, A_LOOK);
             return done;
         });
-        if (!of(id).isEmpty() && (TownJobs.there(level, id, DOWN) || TownJobs.there(level, id, DOWN_ROOMS))) clearScaffolds(level, v, A_LOOK);
+        if (of(id).isEmpty()) return;
+        boolean any = TownJobs.there(level, id, DOWN_ROOMS);
+        for (int i = 0; i < 3 && !any; i++) any = TownJobs.there(level, id, downWorks(i));
+        if (any) clearScaffolds(level, v, A_LOOK);
     }
 
     public static void betweenForTests(ServerLevel level, Villages.Village v) {

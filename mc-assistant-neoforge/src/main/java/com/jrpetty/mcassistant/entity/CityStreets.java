@@ -84,49 +84,115 @@ public final class CityStreets {
     private static final Block[] SURFACE = { null, Blocks.DIRT_PATH, Blocks.GRAVEL, Blocks.COBBLESTONE, Blocks.STONE_BRICKS };
     private static final Item[] PAID = { null, null, Items.GRAVEL, Items.COBBLESTONE, Items.STONE_BRICKS };
 
+    /** [square479] Why a cell is left as it is: as it should be, no ground to pave, something on it, its level first, a building's, a site's, no paving to spare. */
+    static final int FINE = 0, NO_GROUND = -1, STANDS_ON = -2, LEVEL_FIRST = -3, BUILDING = -4, SITE = -5, NONE_TO_LAY = -6;
+
+    /** The surface to lay here now (1 to 4), the best the stores can spare; or why none ({@link #FINE} and below). */
+    private static int dueHere(ServerLevel level, Villages.Village v, BlockPos top, BlockState ground, BlockState above,
+                               boolean square, boolean avenue, Villages.Age age) {
+        boolean rock = rock(ground) && !PlayerBlocks.placed(level, top);
+        boolean sand = square && (ground.is(Blocks.SAND) || ground.is(Blocks.RED_SAND)) && !PlayerBlocks.placed(level, top);
+        int have = rock || sand ? 0 : grade(ground);
+        if (have < 0) return NO_GROUND;
+        int want = square ? squareDue(top.getX() - v.centre().getX(), top.getZ() - v.centre().getZ(), age) : due(false, avenue, age);
+        if (have >= want) return FINE;
+        boolean flower = square && want >= 3 && above.is(net.minecraft.tags.BlockTags.SMALL_FLOWERS) && !PlayerBlocks.placed(level, top.above());
+        if (!flower && !above.isAir() && !(above.canBeReplaced() && above.getFluidState().isEmpty())) return STANDS_ON;
+        if (TownPlain.offLevel(v.id(), top)) return LEVEL_FIRST;                                // [square78] its ground made level first
+        if (!TownBlocks.mayPlace(level, v, top, TownBlocks.Why.ROAD)) return BUILDING;         // [integrity] not a building's floor
+        if (bySite(v, top)) return SITE;           // a building going up beside it: its builders ease the ground round it first
+        // The best the stores can spare, down to the next grade up from what lies there.
+        for (int g = want; g > have; g--) {
+            if (square && g == 2) continue;                                                     // [seen415] no gravel on a square: worn earth till there is stone
+            if (PAID[g] == null) return sand ? NONE_TO_LAY : g;
+            Item it = PAID[g];
+            // [steps90] What the town may not have today is as good as none: the next grade down, or its hand is sent out with nothing to lay.
+            if (STOCK.computeIfAbsent(it, k -> TownBudget.mayTake(level, v.id(), new ItemStack(k), 1) < 1 ? 0
+                : Market.stock(level, v.id(), s -> s.is(k))) > KEEP) return g;
+            if (square && spare(level, v, g)) return g;
+        }
+        return NONE_TO_LAY;
+    }
+
+    /**
+     * [square479] Is there stone to spare for the square in this, whatever the town's works have left to spend today (TownBudget: two hundred a day out of a
+     * heap nobody buys)? A city in debt with twenty thousand cobbles in its stores had its paver tread paths into its square, and never lay one.
+     */
+    private static boolean spare(ServerLevel level, Villages.Village v, int grade) {
+        return grade >= 3 && SPARE.computeIfAbsent(grade, k -> k == 3 ? TownBudget.cobbleToSpare(level, v.id()) : TownBudget.stoneToSpare(level, v.id()));
+    }
+
+    /** [square479] One of it, out of the stores (a plain stone is dressed into a brick). */
+    private static boolean takeSpare(ServerLevel level, Villages.Village v, int grade) {
+        if (spare(level, v, grade) && (grade == 3 ? TownBudget.takeSpareCobble(level, v) : TownBudget.takeSpareStone(level, v))) return true;
+        SPARE.put(grade, false);
+        return false;
+    }
+
+    private static final java.util.Map<Integer, Boolean> SPARE = new java.util.HashMap<>();
+
+    /** [square479] The square's cells now: how many could be laid better with what there is, and why the rest are left ({@link #FINE} first). */
+    static int[] squareNow(ServerLevel level, Villages.Village v) {
+        int[] n = new int[8];
+        Villages.Age age = Villages.ageOf(v.id());
+        for (int dx = -TownPlan.PLAZA + 1; dx < TownPlan.PLAZA; dx++) for (int dz = -TownPlan.PLAZA + 1; dz < TownPlan.PLAZA; dz++) {
+            if (!TownPlan.isSquare(dx, dz) || CityGreen.bed(dx, dz)) continue;
+            int x = v.centre().getX() + dx, z = v.centre().getZ() + dz;
+            if (!Arrived.here(level, x >> 4, z >> 4)) continue;
+            BlockPos top = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
+            int due = dueHere(level, v, top, level.getBlockState(top), level.getBlockState(top.above()), true, false, age);
+            n[due > 0 ? 7 : -due]++;
+        }
+        return n;
+    }
+
+    public static String squareForTests(ServerLevel level, Villages.Village v) {
+        return squareLine(level, v);
+    }
+
+    /** For the reports. */
+    static String squareLine(ServerLevel level, Villages.Village v) {
+        beginRound();
+        int[] n;
+        try (Accounts.Scope works = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.WORK)) {             // (with what its works may have today)
+            n = squareNow(level, v);
+        }
+        beginRound();
+        return n[0] + " laid as they should be, " + n[7] + " to lay now, " + n[6] + " waiting for paving, " + n[1] + " no ground to pave, " + n[2] + " with something on them, "
+            + n[3] + " to level, " + n[4] + " under a building, " + n[5] + " by a site";
+    }
+
     /**
      * Wear or pave one cell of a street or the square (its top block {@code top}, what stands over it {@code above}).
      * 1 if it changed, 0 if nothing to do, -1 if it waits for a hand.
      */
     static int pave(ServerLevel level, Villages.Village v, BlockPos top, BlockState ground, BlockState above,
                     boolean square, boolean avenue, Villages.Age age) {
+        int lay = dueHere(level, v, top, ground, above, square, avenue, age);
+        if (lay <= 0) return 0;
         boolean rock = rock(ground) && !PlayerBlocks.placed(level, top);                       // [seen415]
         // [pool477] A beach under the square is paved over like the rest of it (the sand to the stores), once there is stone to pave it with.
         boolean sand = square && (ground.is(Blocks.SAND) || ground.is(Blocks.RED_SAND)) && !PlayerBlocks.placed(level, top);
         rock |= sand;
         int have = rock ? 0 : grade(ground);
         if (have < 0) return 0;
-        int want = square ? squareDue(top.getX() - v.centre().getX(), top.getZ() - v.centre().getZ(), age) : due(false, avenue, age);
-        if (have >= want) return 0;
         // [square78] A wild flower on the paved square is picked for the stores (not one a player set down): each kept its tuft of turf.
-        boolean flower = square && want >= 3 && above.is(net.minecraft.tags.BlockTags.SMALL_FLOWERS) && !PlayerBlocks.placed(level, top.above());
-        if (!flower && !above.isAir() && !(above.canBeReplaced() && above.getFluidState().isEmpty())) return 0;
-        if (TownPlain.offLevel(v.id(), top)) return 0;                                          // [square78] its ground made level first
-        if (!TownBlocks.mayPlace(level, v, top, TownBlocks.Why.ROAD)) return 0;                // [integrity] not a building's floor
-        if (bySite(v, top)) return 0;              // a building going up beside it: its builders ease the ground round it first
-        // The best the stores can spare, down to the next grade up from what lies there.
-        int lay = -1;
-        for (int g = want; g > have; g--) {
-            if (square && g == 2) continue;                                                     // [seen415] no gravel on a square: worn earth till there is stone
-            if (PAID[g] == null) { if (sand) return 0; lay = g; break; }
-            Item it = PAID[g];
-            // [steps90] What the town may not have today is as good as none: the next grade down, or its hand is sent out with nothing to lay.
-            if (STOCK.computeIfAbsent(it, k -> TownBudget.mayTake(level, v.id(), new ItemStack(k), 1) < 1 ? 0
-                : Market.stock(level, v.id(), s -> s.is(k))) > KEEP) { lay = g; break; }
-        }
-        if (lay < 0) return 0;
+        boolean flower = square && above.is(net.minecraft.tags.BlockTags.SMALL_FLOWERS) && !PlayerBlocks.placed(level, top.above());
         // Its own hand ("paving"): the doors' ways and lamps keep theirs ("streets"), and the one no longer waits on the other.
         if (!TownJobs.atWork(level, v, "paving", top, lay == 1 ? "laying the streets" : "paving the streets")) {
             WAITED.put(v.id(), top.immutable());
             return -1;
         }
         if (rock && PAID[lay] == null && !TownWork.take(level, v, s -> s.is(Items.DIRT), 1)) return 0;   // [seen415] a path is worn in earth
-        LAID.merge(v.id(), 1, Integer::sum);
         if (PAID[lay] != null) {
             Item it = PAID[lay];
-            if (!TownWork.take(level, v, s -> s.is(it), 1)) { STOCK.put(it, 0); return 0; }
-            STOCK.merge(it, -1, Integer::sum);
+            if (STOCK.getOrDefault(it, 0) > KEEP && TownWork.take(level, v, s -> s.is(it), 1)) STOCK.merge(it, -1, Integer::sum);
+            else {
+                STOCK.put(it, 0);
+                if (!square || !takeSpare(level, v, lay)) return 0;
+            }
         }
+        LAID.merge(v.id(), 1, Integer::sum);
         if (!above.isAir()) level.removeBlock(top.above(), false);       // the grass and flowers in the way
         if (flower) TownWork.give(level, v, Mint.make(Mint.Reason.HARVEST, new ItemStack(above.getBlock())));   // [square78] picked, and put by
         Item up = have >= 2 ? PAID[have] : null;
@@ -192,6 +258,7 @@ public final class CityStreets {
 
     static void beginRound() {
         STOCK.clear();
+        SPARE.clear();
         SITES.clear();
         SITES_READ = false;
     }

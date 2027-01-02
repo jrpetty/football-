@@ -1604,6 +1604,12 @@ public class DefenceGameTests {
                 (player ? theirs : up).add(p);
             }
         }
+        // [caps479] And the cap of a tower it had, left hanging when what was under it came down.
+        for (int dx = 23; dx <= 25; dx++) for (int h = 23; h <= 24; h++) {
+            BlockPos p = heart.offset(dx, h, 74);
+            level.setBlock(p, Blocks.CHISELED_DEEPSLATE.defaultBlockState(), 2 | 16);
+            up.add(p);
+        }
         com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);       // with its hands, as in the game
         CastleWall.standDownForTests(false);
         CastleWall.readyForTests(true);

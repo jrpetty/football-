@@ -173,6 +173,13 @@ public final class TownWork {
         boolean slopes = Math.floorMod(level.getDayTime(), 24000L) < 6000L;
         if (slopes && StreetGrades.work(level, v, now)) return;
         if (MineWay.shortOf(id, now)) return;          // [way85] the stone for the bridge to the mine first
+        // [square479] The square before the far lanes: twice a day, with a dozen cells of it to be laid and the paving for them, the round goes back to
+        // it. (A town's streets are thousands of cells, and it came by once in days: half a square stood in bare earth with the cobbles spent out at the edge.)
+        long part = Math.floorDiv(level.getDayTime(), 3000L);
+        if (!slopes && !part(id, part, now) && CityStreets.squareNow(level, v)[7] >= 12) {
+            SQUARE_SEEN.put(id, new long[]{ part, now });
+            for (int i = 0; i < cells.size(); i++) if (TownPlan.isSquare(cells.get(i)[0], cells.get(i)[1])) { cursor = i; break; }
+        }
         boolean waits = false;
         for (int looked = 0; looked < 400 && done < budget; looked++) {
             int[] c = cells.get(Math.floorMod(cursor, cells.size()));
@@ -186,6 +193,18 @@ public final class TownWork {
         }
         CURSOR.put(id, cursor);
         if (!slopes && done == 0 && !waits) StreetGrades.work(level, v, now);           // [steps90] nothing to pave just here
+    }
+
+    /** The part of the day a town's paving last went back to its square, and when it last looked whether to. */
+    private static final Map<UUID, long[]> SQUARE_SEEN = new ConcurrentHashMap<>();
+
+    /** [square479] Gone back to already in this part of the day, or looked at a moment ago? (With nothing for it at the first look, it is asked again: the
+     *  stores fill and the day's money comes in.) */
+    private static boolean part(UUID id, long part, long now) {
+        long[] was = SQUARE_SEEN.get(id);
+        if (was != null && (was[0] == part || now >= was[1] && now - was[1] < 400L)) return true;
+        SQUARE_SEEN.put(id, new long[]{ -1L, now });
+        return false;
     }
 
     /** Every square, street and avenue cell of the plan within this reach, nearest first. */

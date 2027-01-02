@@ -2989,7 +2989,7 @@ public final class CastleWall {
     /** [bend475] The bends of a line whose fit was made again, by "castle.bent/" and its fit's own key; and the fits whose bends are down ("castle.unbent/"). */
     private static final String BENT = "castle.bent/", UNBENT = "castle.unbent/";
     /** [bend475] The most hands at the old lines, and how long before what stands of them is gone over again. */
-    private static final int OLD_HANDS = 3;
+    private static final int OLD_HANDS = 5;
     private static final long DOWN_AGAIN = 1200L;
 
     /** [bend475] The jogs in a fit's note, without the rest of it. */
@@ -3115,7 +3115,9 @@ public final class CastleWall {
             int g = ground(level, x, z, v.centre().getY(), true);
             if (g == Integer.MIN_VALUE) continue;
             int top = Integer.MIN_VALUE;
-            for (int y = g + high + 6; y >= g - 1; y--) {
+            // [caps479] From whatever is the highest here: a tower's cap stood two over the wall's own height, was never seen, and hung in the air once the rest was down.
+            int from = Math.max(g + high + 6, Math.min(g + 48, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)));
+            for (int y = from; y >= g - 1; y--) {
                 BlockPos p = new BlockPos(x, y, z);
                 BlockState bs = level.getBlockState(p);
                 if (!mine(bs) || wild(level, p, bs) || PlayerBlocks.placed(level, p)) continue;
@@ -3159,8 +3161,10 @@ public final class CastleWall {
         boolean stubs = mode == HAND && (stub(id) || old(id) == null);
         if (!lookedOver(level, v, st, stubs, mode != HAND)) return 0;
         // [hands475] A hand more at the lines given up to every hundred and fifty folk. (One took down twenty half-built lines of a city's, ten blocks a day.)
-        int hands = stubs ? Math.min(OLD_HANDS, 1 + Villages.headcount(id) / 150) : 1, n = 0;
-        for (int k = 0; k < hands && n < batch; k++) n += takeDown(level, v, st, mode, batch - n, k, !stubs ? TownJobs.WALL : TownJobs.WALL + "/old" + (k == 0 ? "" : "/" + (k + 1)));
+        // [caps479] And each a load of its own: they had one between them, so that the first there took it all and the others stood by. (Thirty-three thousand
+        // blocks of old wall in a city of three hundred, and a few hundred a day taken.)
+        int hands = stubs ? Math.min(OLD_HANDS, 1 + Villages.headcount(id) / 75) : 1, n = 0;
+        for (int k = 0; k < hands && (k == 0 || !st.down.isEmpty()); k++) n += takeDown(level, v, st, mode, batch, k, !stubs ? TownJobs.WALL : TownJobs.WALL + "/old" + (k == 0 ? "" : "/" + (k + 1)));
         if (!st.down.isEmpty()) return n;
         if (n > 0 && mode == HAND) st.downSince = -100000L;                          // the last of what was seen: gone over once more, to be sure
         else if (!st.downAway) oldLineDown(level, v, stubs);
@@ -3171,7 +3175,7 @@ public final class CastleWall {
         UUID id = v.id();
         long now = level.getGameTime();
         List<BlockPos> todo = st.down;
-        todo.removeIf(p -> {
+        if (hand == 0) todo.removeIf(p -> {                                      // [caps479] (once for all the hands: tens of thousands of blocks)
             if (!Arrived.at(level, p)) return false;
             BlockState bs = level.getBlockState(p);
             return !mine(bs) && !bs.is(BlockTags.DIRT) && (st.downTown.remove(p) || true);
@@ -3199,7 +3203,7 @@ public final class CastleWall {
         }
         if (first == null) return 0;
         st.oldAt.put(hand, first);
-        if (mode == HAND && !TownJobs.atWork(level, v, works, first, "taking down the old wall")) return 0;
+        if (mode == HAND && !TownJobs.atWork(level, v, works, takenFrom(level, v, first), "taking down the old wall")) return 0;
         int n = 0;
         for (java.util.Iterator<BlockPos> it = todo.iterator(); it.hasNext() && n < batch; ) {
             BlockPos p = it.next();
@@ -3213,6 +3217,23 @@ public final class CastleWall {
             n++;
         }
         return n;
+    }
+
+    /** [caps479] How far over its feet a hand at the old lines takes a block from where it stands. */
+    private static final int OVERHEAD = 10;
+
+    /**
+     * [caps479] Where a hand is called to for this block of an old line: to it, or near the foot of it when it is further up than anybody reaches from the
+     * ground (fourteen), and right to the foot when it hangs there with nothing under it: knocked down from below.
+     */
+    private static BlockPos takenFrom(ServerLevel level, Villages.Village v, BlockPos p) {
+        int g = ground(level, p.getX(), p.getZ(), v.centre().getY(), true);
+        if (g == Integer.MIN_VALUE) g = waterTop(level, p.getX(), p.getZ(), v.centre().getY(), true);
+        if (g == Integer.MIN_VALUE || p.getY() - g <= OVERHEAD) return p;
+        BlockPos.MutableBlockPos m = p.mutable();
+        int gap = 0;
+        while (m.move(Direction.DOWN).getY() > g && gap < 2) gap = level.getBlockState(m).isAir() ? gap + 1 : 0;
+        return p.atY(gap >= 2 ? g : g + OVERHEAD);
     }
 
     /** [bend475] Is another of the hands at the old lines at this place? */

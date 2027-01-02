@@ -288,6 +288,55 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
+    /** [square479] Given-up buildings in a big town: what stands on the square comes down first, and with hands enough each takes one, or a side of the last. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if62_shells_down")
+    public static void if62_shells_down(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6364000, 6);
+        Villages.Village v = Villages.get(id);
+        net.minecraft.core.Direction south = net.minecraft.core.Direction.SOUTH;
+        BlockPos out = Kit.surface(level, v.centre().getX() + 30, v.centre().getZ() + 26), on = Kit.surface(level, v.centre().getX() + 6, v.centre().getZ() + 6);
+        java.util.Map<BlockPos, java.util.Set<BlockPos>> walls = new java.util.HashMap<>();
+        com.jrpetty.mcassistant.entity.Restore.standDownForTests(false);
+        long now = level.getGameTime();
+        for (BlockPos at : new BlockPos[]{ out, on }) {
+            java.util.Set<BlockPos> w = new java.util.HashSet<>();
+            for (var p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", at, south, 13)) {
+                if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK || p.pos().getY() < at.getY() || p.pos().getY() > at.getY() + 3) continue;
+                level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState(), 2);
+                w.add(p.pos());
+            }
+            walls.put(at, w);
+            com.jrpetty.mcassistant.entity.Restore.abandoned(id, new com.jrpetty.mcassistant.village.Ledger.Building("house", at, south), now++);      // (the far one given up first)
+        }
+        java.util.function.ToIntFunction<BlockPos> left = at -> {
+            int n = 0;
+            for (BlockPos p : walls.get(at)) if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.COBBLESTONE)) n++;
+            return n;
+        };
+        int outAll = left.applyAsInt(out), onAll = left.applyAsInt(on);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        try {
+            int one = com.jrpetty.mcassistant.entity.Restore.clearForTests(level, v, 10);
+            int outOne = left.applyAsInt(out), onOne = left.applyAsInt(on);
+            com.jrpetty.mcassistant.entity.Restore.handsForTests = 3;
+            int three = com.jrpetty.mcassistant.entity.Restore.clearForTests(level, v, 10);
+            for (int i = 0; i < 60; i++) if (com.jrpetty.mcassistant.entity.Restore.clearForTests(level, v, 64) == 0 && i > 3) break;
+            Kit.log("[VT] if62 one hand: " + one + " down, the square's " + onAll + " to " + onOne + ", the other's " + outAll + " to " + outOne
+                + "; three hands: " + three + " down in one go; at the end " + left.applyAsInt(on) + " and " + left.applyAsInt(out) + " left");
+            helper.assertTrue(one == 10 && onOne == onAll - 10 && outOne == outAll, "the square's first");
+            helper.assertTrue(three == 30, "three hands, three shares: " + three);
+            helper.assertTrue(left.applyAsInt(on) == 0 && left.applyAsInt(out) == 0, "both right down");
+        } finally {
+            com.jrpetty.mcassistant.entity.Restore.handsForTests = 0;
+            com.jrpetty.mcassistant.entity.Restore.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        }
+        helper.succeed();
+    }
+
     /** [seed449] No seed is carried out to a farmer with a field's worth in its pack, only to one with none; and what its chest is full of goes in the composter. */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if25_seed_in_circles")
     public static void if25_seed_in_circles(GameTestHelper helper) {

@@ -326,6 +326,88 @@ public class StreetGradesGameTests {
         });
     }
 
+    /** [face479] The same with nothing dressed in the stores but rough stone to spare: faced in cobbles, and the builders' share of them left. */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sg95_bank_in_cobbles")
+    public static void sg95_bank_in_cobbles(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity first = CityLookGameTests.founder(helper, 9_930_000, Z);
+        UUID id = first.ownerId();
+        helper.runAtTickTime(5, () -> {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            try {
+                Villages.Village v = town(level, id);
+                int cx = v.centre().getX(), cz = v.centre().getZ(), y = v.centre().getY() - 1;
+                pit(level, id, cx, cz, y);
+                for (BlockPos p : Villages.storeChests(level, id)) if (level.getBlockEntity(p) instanceof Container c) {
+                    for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(Items.STONE) || c.getItem(i).is(Items.STONE_BRICKS)) c.setItem(i, ItemStack.EMPTY);
+                }
+                Villages.forgetStores(id);
+                int had = com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.COBBLESTONE));
+                String at = TownWork.faceForTests(level, v, 400);
+                Villages.forgetStores(id);
+                int left = com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.COBBLESTONE)), faced = 0;
+                for (int dx = 19; dx <= 29; dx++) for (int dz = -15; dz <= 15; dz++) for (int k = -6; k <= 1; k++) {
+                    if (level.getBlockState(new BlockPos(cx + dx, y + k, cz + dz)).is(Blocks.COBBLESTONE)) faced++;
+                }
+                Kit.log("[VT] sg95 " + at + " | " + faced + " cobbles in the face; cobblestone " + had + " to " + left);
+                Kit.Expect expect = new Kit.Expect();
+                expect.that(faced >= 200, "faced in cobbles: " + faced);
+                expect.that(had - left == faced, "each out of the stores: " + (had - left) + " for " + faced);
+                expect.that(left >= 768, "the builders' share left: " + left);
+                if (expect.clean()) helper.succeed(); else helper.fail(expect.summary());
+            } finally {
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            }
+        });
+    }
+
+    /** [face479] And in a town with nothing left to spend on its works today: two hundred out of a heap of it, and each one owed for. */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sg96_a_broke_towns_cobbles")
+    public static void sg96_a_broke_towns_cobbles(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        VillageFolkEntity first = CityLookGameTests.founder(helper, 9_940_000, Z);
+        UUID id = first.ownerId();
+        helper.runAtTickTime(5, () -> {
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            try {
+                Villages.Village v = town(level, id);
+                int cx = v.centre().getX(), cz = v.centre().getZ(), y = v.centre().getY() - 1;
+                pit(level, id, cx, cz, y);
+                for (BlockPos p : Villages.storeChests(level, id)) if (level.getBlockEntity(p) instanceof Container c) {
+                    for (int i = 0; i < c.getContainerSize(); i++) if (c.getItem(i).is(Items.STONE) || c.getItem(i).is(Items.STONE_BRICKS) || c.getItem(i).is(Items.GRAVEL)) {
+                        c.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+                    }
+                }
+                Villages.forgetStores(id);
+                com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+                com.jrpetty.mcassistant.village.Ledger.addCoins(id, 100);
+                com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, v);
+                com.jrpetty.mcassistant.village.Ledger.takeCoins(id, com.jrpetty.mcassistant.village.Ledger.coins(id));
+                com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, 0L);
+                int had = com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.COBBLESTONE));
+                long owed = com.jrpetty.mcassistant.entity.Accounts.debts(id);
+                String at;
+                try (com.jrpetty.mcassistant.entity.Accounts.Scope works = com.jrpetty.mcassistant.entity.Accounts.as(     // (as the town's round is run)
+                        com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS, com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+                    at = TownWork.faceForTests(level, v, 300);
+                }
+                Villages.forgetStores(id);
+                int used = had - com.jrpetty.mcassistant.entity.Market.stock(level, id, i -> i.is(Items.COBBLESTONE));
+                long owes = com.jrpetty.mcassistant.entity.Accounts.debts(id) - owed;
+                Kit.log("[VT] sg96 " + at + " | " + used + " of " + had + " cobbles, " + owes + "p owed for it");
+                Kit.Expect expect = new Kit.Expect();
+                expect.that(had > 1024, "a heap of it: " + had);
+                expect.that(used == 200, "two hundred of the heap, and no more: " + used);
+                expect.that(owes > 0, "owed for: " + owes);
+                if (expect.clean()) helper.succeed(); else helper.fail(expect.summary());
+            } finally {
+                com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+                com.jrpetty.mcassistant.entity.TownBudget.roomForTests(id, null);
+                com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+            }
+        });
+    }
+
     /** [face90] A square on a pad with a drop of six beside it: its bare earth faced with stone, each brick a stone out of the stores
      *  and its earth into them, the turf on top left and nothing taken below what the builders are kept. */
     @GameTest(template = "empty", timeoutTicks = 600, batch = "sg91_bank_faced")

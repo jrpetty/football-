@@ -1115,6 +1115,88 @@ public class TidyGameTests {
         helper.succeed();
     }
 
+    // ------------------------------------------------------------------ tdy24
+
+    /** [square479] The square is paved before the streets out past it, as soon as there is stone for it. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "tdy24_the_square_first")
+    public static void tdy24_the_square_first(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3934000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        Villages.ageForTests(v.id(), Villages.Age.STONE);
+        stores(level, heart, 2, new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64),
+            new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64));
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        level.setDayTime(7000);
+        BlockPos c = v.centre().below();
+        for (int i = 0; i < 8; i++) com.jrpetty.mcassistant.entity.TownWork.pavingForTests(level, v);
+        int paved = 0;
+        for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) if (level.getBlockState(c.offset(dx, 0, dz)).is(Blocks.COBBLESTONE)) paved++;
+        Kit.log("tdy24 " + paved + " of the square's cells paved after eight rounds; " + com.jrpetty.mcassistant.entity.CityStreets.squareForTests(level, v));
+        helper.assertTrue(paved >= 120, "the square first: " + paved);
+        helper.succeed();
+    }
+
+    // ------------------------------------------------------------------ tdy25
+
+    /** [square479] And in a town with nothing left to spend on its works today: two hundred cobbles of a heap nobody buys, in the square, each owed for. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "tdy25_a_broke_towns_square")
+    public static void tdy25_a_broke_towns_square(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3938000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        Villages.ageForTests(v.id(), Villages.Age.STONE);
+        ItemStack[] heap = new ItemStack[24];
+        java.util.Arrays.setAll(heap, i -> new ItemStack(Items.COBBLESTONE, 64));
+        stores(level, heart, 2, heap);
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        level.setDayTime(7000);
+        try {
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+            com.jrpetty.mcassistant.village.Ledger.addCoins(v.id(), 100);
+            com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, v);
+            com.jrpetty.mcassistant.village.Ledger.takeCoins(v.id(), com.jrpetty.mcassistant.village.Ledger.coins(v.id()));
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(v.id(), 0L);
+            Villages.forgetStores(v.id());
+            int had = com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), i -> i.is(Items.COBBLESTONE));
+            long owed = com.jrpetty.mcassistant.entity.Accounts.debts(v.id());
+            BlockPos c = v.centre().below();
+            String before = com.jrpetty.mcassistant.entity.CityStreets.squareForTests(level, v);
+            try (com.jrpetty.mcassistant.entity.Accounts.Scope works = com.jrpetty.mcassistant.entity.Accounts.as(
+                    com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS, com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+                for (int i = 0; i < 14; i++) com.jrpetty.mcassistant.entity.TownWork.pavingForTests(level, v);
+            }
+            int paved = 0;
+            for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 12; dz++) if (level.getBlockState(c.offset(dx, 0, dz)).is(Blocks.COBBLESTONE)) paved++;
+            Villages.forgetStores(v.id());
+            int used = had - com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), i -> i.is(Items.COBBLESTONE));
+            long owes = com.jrpetty.mcassistant.entity.Accounts.debts(v.id()) - owed;
+            Kit.log("tdy25 " + before + " | " + paved + " of the square's cells paved, " + used + " of " + had + " cobbles, " + owes + "p owed for them; "
+                + com.jrpetty.mcassistant.entity.CityStreets.squareForTests(level, v));
+            helper.assertTrue(paved >= 150 && paved <= 200, "the square paved out of the heap: " + paved);
+            helper.assertTrue(used == paved, "each cobble in the square: " + used + " for " + paved);
+            helper.assertTrue(owes > 0, "and owed for: " + owes);
+        } finally {
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(v.id(), null);
+        }
+        helper.succeed();
+    }
+
     /** Spots of the square kept clear in the tests (the well and monuments, the heart). */
     private static final class TownPlanSquare {
         static boolean near(int dx, int dz) {
