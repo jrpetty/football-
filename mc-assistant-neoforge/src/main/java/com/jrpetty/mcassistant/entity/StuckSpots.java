@@ -314,6 +314,12 @@ public final class StuckSpots {
         return b.is(net.minecraft.tags.BlockTags.FENCES) || b.is(net.minecraft.tags.BlockTags.WALLS) || b.is(net.minecraft.tags.BlockTags.FENCE_GATES);
     }
 
+    /** [fountain491] Where each was last shut in, and when; how soon again is the same trouble; and how far off it is set down then. */
+    private record Shut(BlockPos here, long at) {}
+    private static final Map<UUID, Shut> SHUT = new ConcurrentHashMap<>();
+    private static final long AGAIN = 1200L;
+    private static final int WELL_AWAY = 9;
+
     /** Tests: out of a pocket in the ground, if it is in one. */
     public static boolean outOfThePocketForTests(ServerLevel level, AssistantEntity a) { return outOfThePocket(level, a); }
 
@@ -345,6 +351,14 @@ public final class StuckSpots {
             // onto the chest again, and was stood on the rail again, thirty times in two minutes.
             up = rim(level, here);
             if (up == null) return false;
+        }
+        // [fountain491] In at the same place again inside a minute: what is over it leads back in (the water off a deck), so well away from it. A guard was
+        // stood on a flooded bridge and washed in under it again seventeen times.
+        long now = level.getGameTime();
+        Shut last = SHUT.put(a.getUUID(), new Shut(here, now));
+        if (last != null && now - last.at() < AGAIN && last.here().distManhattan(here) <= 3) {
+            BlockPos off = v == null || !v.dim().equals(level.dimension()) ? null : nearestStreet(level, v, here, WELL_AWAY);
+            if (off != null) up = off;
         }
         Blink.safety(a, "out of a pocket in the ground");
         a.getNavigation().stop();
@@ -380,8 +394,12 @@ public final class StuckSpots {
 
     /** The nearest place on a street (or the square) within STREET_LOOK of here where a folk could stand, a couple of steps off. */
     @Nullable
-    static BlockPos nearestStreet(ServerLevel level, Villages.Village v, BlockPos here) {
-        for (int r = 2; r <= STREET_LOOK; r++) {
+    static BlockPos nearestStreet(ServerLevel level, Villages.Village v, BlockPos here) { return nearestStreet(level, v, here, 2); }
+
+    /** The same, no nearer than this many blocks. */
+    @Nullable
+    static BlockPos nearestStreet(ServerLevel level, Villages.Village v, BlockPos here, int least) {
+        for (int r = least; r <= Math.max(STREET_LOOK, least + 6); r++) {
             for (int dx = -r; dx <= r; dx++) {
                 for (int dz = -r; dz <= r; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;

@@ -110,15 +110,19 @@ final class StreetLinks {
             if (on != 0 && Villages.takesAHouse(level, v, lot)) lots[on]++;
         }
         Part best = null;
+        int[] off = null;                                                    // how far each cell is from a street that is walked to, at the least
         for (int p = 1; p <= parts; p++) {
             if (lots[p] < WORTH || best != null && best.lots() >= lots[p]) continue;
             // Where on it: the cell with a street that is walked to nearest it, by the ground between and the height.
+            if (off == null) off = off(n, r, side);
             int near = -1, least = Integer.MAX_VALUE;
             for (int c : cells.get(p - 1)) {
                 int dx = c / side - r, dz = c % side - r;
                 // (Of places as near, the one nearer the square: a cliff the whole side of a town long had its stair ninety blocks along it.)
                 int out = (Math.abs(dx) + Math.abs(dz)) / 4, most = least == Integer.MAX_VALUE ? least : least - out, was = most;
-                for (int q = 1; q <= GAP && q < most; q++) {
+                // [links491] (From the nearest there can be one on: nine million looks for a thousand cells of street, 300 ms at a go, without.)
+                if (off[c] > GAP || off[c] >= most) continue;
+                for (int q = Math.max(1, off[c]); q <= GAP && q < most; q++) {
                     for (int k = -q; k <= q; k++) {
                         most = nearer(n, floor[c], dx + k, dz - q, q, most);
                         most = nearer(n, floor[c], dx + k, dz + q, q, most);
@@ -126,7 +130,9 @@ final class StreetLinks {
                         most = nearer(n, floor[c], dx + q, dz + k, q, most);
                     }
                 }
-                if (most < was) { near = c; least = most + out; }
+                // [links491] (Where a folk can stand: under a tree's low leaves there is "nowhere to start from", and the same place came up every
+                // hour, with nine hundred blocks of street and every lot along them waiting on it.)
+                if (most < was && BankStair.stands(level, new BlockPos(heart.getX() + dx, floor[c] + 1, heart.getZ() + dz))) { near = c; least = most + out; }
             }
             if (near < 0) continue;
             BlockPos at = new BlockPos(heart.getX() + near / side - r, floor[near] + 1, heart.getZ() + near % side - r);
@@ -134,6 +140,24 @@ final class StreetLinks {
             best = new Part(at, lots[p], cells.get(p - 1).length);
         }
         return best;
+    }
+
+    /** For every cell of the square {@code side} across: how many cells off (the corner way too) the nearest street that is walked to is. */
+    private static int[] off(CityPlan.Net n, int r, int side) {
+        int[] off = new int[side * side], queue = new int[side * side];
+        Arrays.fill(off, Integer.MAX_VALUE);
+        int from = 0, to = 0;
+        for (int i = 0; i < off.length; i++) if (n.at(i / side - r, i % side - r) != CityPlan.NONE) { off[i] = 0; queue[to++] = i; }
+        while (from < to) {
+            int c = queue[from++], a = c / side, b = c % side;
+            for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) {
+                int na = a + da, nb = b + db;
+                if (na < 0 || nb < 0 || na >= side || nb >= side || off[na * side + nb] != Integer.MAX_VALUE) continue;
+                off[na * side + nb] = off[c] + 1;
+                queue[to++] = na * side + nb;
+            }
+        }
+        return off;
     }
 
     private static int nearer(CityPlan.Net n, int floor, int dx, int dz, int q, int least) {

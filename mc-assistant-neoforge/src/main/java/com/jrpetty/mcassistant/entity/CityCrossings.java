@@ -59,6 +59,8 @@ public final class CityCrossings {
     public static void resetForTests() {
         PLANS.clear();
         LAID.clear();
+        LIVE.clear();
+        SquareBridges.resetForTests();
     }
 
     /** Tests and the books: how many deck cells this town has laid. */
@@ -119,7 +121,11 @@ public final class CityCrossings {
                         int x = dx + w[0] * k, z = dz + w[1] * k;
                         if (Math.abs(x) > r || Math.abs(z) > r || !CityPlan.walkway(plan, x, z) || n.has(x, z)) break;
                         int f = CityPlan.floorNear(level, heart.getX() + x, heart.getZ() + z, h, 2, 3);
-                        if (f == CityPlan.WET) { wet.add(new long[]{ x, z }); continue; }
+                        if (f == CityPlan.WET) {
+                            if (TownPlan.isSquare(x, z)) break;              // [fountain491] the fountain, or a pool the square's menders fill
+                            wet.add(new long[]{ x, z });
+                            continue;
+                        }
                         landed = f != CityPlan.NONE && !wet.isEmpty() && land(level, heart, x, z, w, f);
                         break;
                     }
@@ -183,6 +189,8 @@ public final class CityCrossings {
      */
     public static void work(ServerLevel level, Villages.Village v, long now) {
         UUID id = v.id();
+        SquareBridges.look(level, v);                                      // [fountain491] none on the square
+        if (SquareBridges.bail(level, v)) return;
         BridgeKit.Plan going = going(level, v);
         if (going == null) {
             if (!CityPlan.wanting(id)) return;
@@ -201,10 +209,11 @@ public final class CityCrossings {
         if (going.purse == null && BridgeKit.blocks(going.pieces) > 0 && TownBudget.mayTake(level, id,
                 (going.family.wood() ? net.minecraft.world.item.Items.SPRUCE_PLANKS : going.family.item()).getDefaultInstance(), 1) < 1) return;
         BridgeKit.Shape sh = going.shape();
-        BlockPos head = BridgeKit.stand(level, sh, v.centre());
+        boolean square = SquareBridges.down(going);                        // [fountain491]
+        BlockPos head = square ? SquareBridges.stand(level, v, sh) : BridgeKit.stand(level, sh, v.centre());
         // Its own hand ("bridge/streets": the streets' allowance, but not the doors' ways' crew, whose every call moved the
         // one hand on to another door before it ever reached the bank, and the bridge stood at 0 of 433 blocks two days on).
-        if (!TownJobs.atWork(level, v, WORKS, head, BridgeKit.blocks(going.pieces) == 0 ? "taking up a bridge that led nowhere" : "laying a bridge over the water")) return;
+        if (!TownJobs.atWork(level, v, WORKS, head, square ? "taking up the bridge on the square" : BridgeKit.blocks(going.pieces) == 0 ? "taking up a bridge that led nowhere" : "laying a bridge over the water")) return;
         int before = going.cursor;
         String out = BridgeKit.lay(level, v, going, AT_A_VISIT_KIT, false);
         if (going.cursor > before) LAID.merge(id, going.cursor - before, Integer::sum);
@@ -214,7 +223,12 @@ public final class CityCrossings {
             BridgeBook.forget(id, going.key);
             PLANS.remove(id);
             CityPlan.forget(id);
-            LOG.info("[MCA-BRIDGE] {}: the bridge to nowhere is taken up, its blocks back in the stores", Villages.name(id));
+            LOG.info("[MCA-BRIDGE] {}: the bridge {} is taken up, its blocks back in the stores", Villages.name(id), square ? "on the square" : "to nowhere");
+            if (square) {
+                SquareBridges.again(id);
+                Villages.tell(id, level.getDayTime() / 24000L, "the bridge on the square came down: there was never a river there, only the fountain");
+                return;
+            }
             Villages.tell(id, level.getDayTime() / 24000L, "the town took up the bridge that led nowhere, and kept the planks");
             return;
         }
@@ -241,7 +255,9 @@ public final class CityCrossings {
         BridgeKit.Plan p = LIVE.get(v.id());
         if (p != null && !BridgeBook.done(v.id(), p.key)) return p;
         LIVE.remove(v.id());
-        for (BridgeKit.Plan k : BridgeBook.of(v.id(), STREET, false)) {
+        List<BridgeKit.Plan> begun = BridgeBook.of(v.id(), STREET, false);
+        begun.sort(java.util.Comparator.comparing((BridgeKit.Plan k) -> !SquareBridges.down(k)));   // [fountain491] the square's first
+        for (BridgeKit.Plan k : begun) {
             if (BridgeKit.blocks(k.pieces) > BridgeKit.MOST_BLOCKS) {              // [bridge85] one drawn out into a lake: taken up again
                 BridgeKit.Plan up = BridgeKit.takenUp(level, k);
                 LOG.info("[MCA-BRIDGE] {}: the street's bridge {} of {} blocks is no bridge to build: {}", Villages.name(v.id()), k.shape().encode(),
@@ -256,6 +272,13 @@ public final class CityCrossings {
             return k;
         }
         return null;
+    }
+
+    /** [fountain491] A bridge of the town's out of its books: what was in hand, and the walk over it, worked out afresh. */
+    static void dropped(UUID village) {
+        LIVE.remove(village);
+        PLANS.remove(village);
+        CityPlan.forget(village);
     }
 
     static final String STREET = "street/";

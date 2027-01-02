@@ -2735,4 +2735,50 @@ public class IdleFolkGameTests {
         helper.assertTrue(plain.equals(open), "the open ground as it was: " + plain.toShortString());
         helper.succeed();
     }
+
+    /** [fountain491] Water on the town's square is no river: no street is carried over it, and a bridge that stands there is taken up, its planks in the stores. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if79_square_bridge")
+    public static void if79_no_bridge_on_the_square(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(3000);
+        UUID id = town(helper, level, 6632000, 12);
+        com.jrpetty.mcassistant.entity.Villages.Village v = com.jrpetty.mcassistant.entity.Villages.get(id);
+        BlockPos heart = v.centre();
+        int ground = Kit.surface(level, heart.getX() + 3, heart.getZ()).getY() - 1;
+        for (BlockPos q : BlockPos.betweenClosed(heart.getX() + 4, ground, heart.getZ() - 3, heart.getX() + 8, ground, heart.getZ() + 3))
+            level.setBlock(q, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+        List<String> over = com.jrpetty.mcassistant.entity.CityCrossings.planForTests(level, v);
+        int laid = com.jrpetty.mcassistant.entity.SquareBridges.laidForTests(level, id, 4, 8, 7, ground);
+        int before = com.jrpetty.mcassistant.entity.Market.stock(level, id, t -> t.is(net.minecraft.world.item.Items.SPRUCE_PLANKS));
+        // A spring left running over the paving, and a still basin of somebody's with a wall round it.
+        BlockPos spring = new BlockPos(heart.getX() - 6, ground + 2, heart.getZ() + 7), basin = new BlockPos(heart.getX() - 6, ground + 2, heart.getZ() - 7);
+        level.setBlock(spring, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+        level.setBlock(spring.west(), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 1), 2);
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values())
+            if (d != net.minecraft.core.Direction.UP) level.setBlock(basin.relative(d), net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState(), 2);
+        level.setBlock(basin, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+        // Running water hanging over the paving from a deck that has gone.
+        BlockPos hung = new BlockPos(heart.getX() - 10, ground + 2, heart.getZ() - 2);
+        for (int dz = 0; dz < 6; dz++)
+            level.setBlock(hung.south(dz), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 3), 2);
+        int visits = 0, left = laid;
+        while (visits < 60 && (left > 0 || level.getFluidState(spring).isSource())) {
+            com.jrpetty.mcassistant.entity.CityCrossings.work(level, v, level.getGameTime() + visits);
+            left = com.jrpetty.mcassistant.entity.SquareBridges.standingForTests(level, id, 4, 8, 7);
+            visits++;
+        }
+        com.jrpetty.mcassistant.entity.Villages.forgetStock();
+        int after = com.jrpetty.mcassistant.entity.Market.stock(level, id, t -> t.is(net.minecraft.world.item.Items.SPRUCE_PLANKS));
+        int again = com.jrpetty.mcassistant.entity.CityCrossings.planForTests(level, v).size();
+        Kit.log("[VT] if79 streets to be carried over the square's water: " + over + "; a bridge of " + laid + " blocks on it, " + left + " left after " + visits
+            + " visits; spruce planks in the stores " + before + " -> " + after + "; to be laid after " + again);
+        helper.assertTrue(over.isEmpty() && again == 0, "no street is carried over the square's water: " + over);
+        helper.assertTrue(laid > 20 && left == 0, "the bridge on the square is taken up: " + left + " of " + laid + " left");
+        helper.assertTrue(after > before, "and its planks are in the stores: " + before + " -> " + after);
+        helper.assertTrue(!level.getFluidState(spring).isSource(), "the spring left running there is stopped");
+        helper.assertTrue(level.getFluidState(basin).isSource(), "and the still basin is left as it is");
+        for (int dz = 0; dz < 6; dz++) helper.assertTrue(level.getFluidState(hung.south(dz)).isEmpty(), "the water hanging over the paving is bailed out: " + dz);
+        helper.succeed();
+    }
 }

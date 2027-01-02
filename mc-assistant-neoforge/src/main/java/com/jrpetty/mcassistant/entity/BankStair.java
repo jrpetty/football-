@@ -258,7 +258,7 @@ public final class BankStair {
         return false;
     }
 
-    private static boolean stands(ServerLevel level, BlockPos p) {
+    static boolean stands(ServerLevel level, BlockPos p) {
         return Footways.passable(level, p) && Footways.passable(level, p.above()) && Footways.floor(level, p.below())
             && !level.getFluidState(p).is(FluidTags.WATER) && level.getFluidState(p.below()).isEmpty();
     }

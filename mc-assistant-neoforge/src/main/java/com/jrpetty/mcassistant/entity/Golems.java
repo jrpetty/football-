@@ -518,8 +518,9 @@ public final class Golems {
      */
     @Nullable
     public static String cannotAfford(ServerLevel level, Villages.Village v) {
-        int iron = ironInStores(level, v), watch = ironForTheWatch(level, v);
+        int iron = ironInStores(level, v);
         if (iron < IRON_EACH) return "short of iron: " + iron + " ingots in the stores, and a golem takes " + IRON_EACH;
+        int watch = ironForTheWatch(level, v);                          // [links491] (every chest gone through five times: not for a town with no iron at all)
         if (iron - IRON_EACH < watch) return "short of iron for the watch: a golem's " + IRON_EACH + " ingots would leave " + (iron - IRON_EACH)
             + " of the " + watch + " the watch's armour and blades still want";
         if (!pumpkin(level, v)) return "no pumpkin for its head (a carved one, or a farm pumpkin and shears to carve it)";

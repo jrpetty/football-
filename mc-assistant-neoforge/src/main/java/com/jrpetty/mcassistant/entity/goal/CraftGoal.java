@@ -84,6 +84,11 @@ public class CraftGoal extends Goal {
     // there was no tree to be had.
     private final java.util.Map<String, Integer> sourcedAt = new java.util.HashMap<>();
 
+    /** [bench491] Benches it found no way to, each left alone until then (the same one was nearest every time, and it went for it all day); how many this making. */
+    private final java.util.Map<Long, Integer> outOfReach = new java.util.HashMap<>();
+    private static final int LEFT_ALONE = 6000;
+    private int benchesMissed = 0;
+
     public CraftGoal(AssistantEntity assistant) {
         this.assistant = assistant;
         this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
@@ -108,6 +113,8 @@ public class CraftGoal extends Goal {
         this.workTicks = 0;
         this.stuckTicks = 0;
         this.tablePos = null;
+        this.benchesMissed = 0;
+        outOfReach.values().removeIf(t -> t <= assistant.tickCount);
         this.plan = job != null && job.arg() != null ? resolve(job.arg()) : null;
         if (plan == null) {
             finish("I don't know how to craft " + (job != null ? job.arg() : "that") + ".");
@@ -189,6 +196,11 @@ public class CraftGoal extends Goal {
                 }
                 if (!assistant.gaining(tablePos, distSq) && ++stuckTicks > 140) {
                     if (assistant.isSettler() && assistant.putBeside(tablePos)) { stuckTicks = 0; return; }     // [work97] as at a chest
+                    // [bench491] No way to that one: another near it, or one of its own set down, before the making is given up.
+                    outOfReach.put(tablePos.asLong(), assistant.tickCount + LEFT_ALONE);
+                    tablePos = null;
+                    stuckTicks = 0;
+                    if (++benchesMissed < 3) return;
                     finish("I couldn't reach the crafting table.");
                 }
                 return;
@@ -273,8 +285,9 @@ public class CraftGoal extends Goal {
         for (BlockPos pos : BlockPos.betweenClosed(
                 feet.offset(-16, -4, -16), feet.offset(16, 4, 16))) {
             if (!assistant.level().getBlockState(pos).is(Blocks.CRAFTING_TABLE)) continue;
-            double d = pos.distSqr(feet);
-            if (d < bestDist) {
+            // (A floor up or down counts for more than as far along the ground: the bench nearest as the crow flies was the one upstairs next door.)
+            double d = pos.distSqr(feet) + 8.0 * Math.max(0, Math.abs(pos.getY() - feet.getY()) - 1);
+            if (d < bestDist && !(outOfReach.containsKey(pos.asLong()) && outOfReach.get(pos.asLong()) > assistant.tickCount)) {
                 bestDist = d;
                 best = pos.immutable();
             }

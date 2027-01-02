@@ -876,6 +876,17 @@ public final class BridgeKit {
         return out;
     }
 
+    /** [fountain491] This bridge out of its road's notes and out of hand. */
+    static void forget(UUID owner, Plan p) {
+        PLANS.remove(owner + "|" + p.key);
+        for (String k : new ArrayList<>(Ledger.notes(owner).keySet())) {
+            if (!k.startsWith(SPANS) || !p.key.startsWith(k.substring(SPANS.length()) + "/")) continue;
+            String road = k.substring(SPANS.length());
+            List<Span> left = spans(owner, road);
+            if (left.removeIf(s -> s.shape().equals(p.shape))) note(owner, road, left);
+        }
+    }
+
     private static void note(UUID owner, String road, List<Span> spans) {
         StringBuilder b = new StringBuilder();
         for (Span s : spans) b.append(b.length() == 0 ? "" : ";").append(s.a()).append(':').append(s.b()).append(':').append(s.shape().encode());
@@ -891,9 +902,10 @@ public final class BridgeKit {
     /** The crossing step i of the line is in: as noted, or found now (the water under it) and noted. Null on dry land. */
     @Nullable
     static Span spanAt(ServerLevel level, UUID owner, String road, List<int[]> line, int i, int half) {
+        int[] p = line.get(i);
+        if (SquareBridges.on(level, p[0], p[1])) return null;              // [fountain491] a fountain's basin is no river
         List<Span> known = spans(owner, road);
         for (Span s : known) if (i > s.a() && i < s.b()) return s;
-        int[] p = line.get(i);
         Column here = column(level, p[0], p[1]);
         if (here == null || !here.water()) return null;
         int a = i, b = i;
@@ -925,6 +937,7 @@ public final class BridgeKit {
      */
     @Nullable
     static Span spanOver(ServerLevel level, UUID owner, String road, List<int[]> line, int a, int b, int half, int rise) {
+        if (SquareBridges.most(level, line, a, b)) return null;            // [fountain491]
         List<Span> known = spans(owner, road);
         for (Span s : known) if (s.a() == a && s.b() == b) return s;
         Shape sh = shape(level, line, a, b, half, rise);
