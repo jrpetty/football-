@@ -276,6 +276,14 @@ public final class ShaftStair {
         Ctx cx = new Ctx(level, w, null);
         int top = Math.min(w.sunk, TOP_STEPS);
         for (int i = 0; i < top; i++) keep(cx, i);
+        // [lava473] Lava on the steps is seen to first, wherever it is, and the steps about it: the round takes five minutes to get down a deep stair,
+        // and every miner on the way to work walked through it meanwhile.
+        for (int i = top, seen = 0; i < w.sunk && seen < HOT_ROUND; i++) {
+            if (!lavaOn(level, w, i)) continue;
+            int last = Math.min(w.sunk - 1, i + 2);
+            for (int j = Math.max(top, i - 2); j <= last; j++) { keep(cx, j); seen++; }
+            i = last;
+        }
         int from = CURSOR.getOrDefault(w.village, top);
         if (from < top || from >= w.sunk) from = top;
         int to = Math.min(w.sunk, from + ROUND);
@@ -284,6 +292,17 @@ public final class ShaftStair {
         wayIn(cx);
         pitheadSign(cx);
         return cx.spoil;
+    }
+
+    /** [lava473] The most steps put right of a round because there is lava on them. */
+    private static final int HOT_ROUND = 30;
+
+    private static boolean lavaOn(ServerLevel level, MineWorks.Works w, int i) {
+        for (BlockPos c : MineWorks.stepCells(w, i)) {
+            if (!Arrived.at(level, c)) continue;
+            for (int h = 0; h < HEAD; h++) if (level.getFluidState(c.above(h)).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+        }
+        return false;
     }
 
     /** [lag442] The cells of a town's works as last reckoned, and how far along them the look for water has got. */
@@ -502,7 +521,9 @@ public final class ShaftStair {
         if (i % 4 == 2) {
             // [fix78] And one a cave broke into (its posts gone, the hole stopped with rubble) made whole.
             Direction along = MineWorks.walk(side(i));
-            if (reframe || !level.getBlockState(cells.get(0).above(HEAD)).is(BlockTags.LOGS) || MineWorks.frameBroken(level, cells.get(0), along, HEAD)) {
+            if (MineWorks.lavaAbout(level, cells.get(0), 5, HEAD)) {                    // [lava473] no wood by lava: stone in its place
+                MineWorks.unframe(level, w, cells.get(0), along, HEAD, () -> { cx.pay(RUBBLE); return true; });
+            } else if (reframe || !level.getBlockState(cells.get(0).above(HEAD)).is(BlockTags.LOGS) || MineWorks.frameBroken(level, cells.get(0), along, HEAD)) {
                 MineWorks.frame(level, w, cells.get(0), along, HEAD, true);
             }
             sideLight(cx, cells);
@@ -903,6 +924,12 @@ public final class ShaftStair {
     /** {risers, stairs, shored, sealed, fenced, cleared, cut, lit, signs, bricked}. */
     public static int[] countsForTests() {
         return new int[]{ risers, stairs, shored, sealed, fenced, cleared, cut, lit, signs, bricked };
+    }
+
+    /** Tests: one of the upkeep's rounds. */
+    public static void upkeepForTests(ServerLevel level, UUID village) {
+        MineWorks.Works w = MineWorks.works(level, village);
+        if (w != null) upkeep(level, w);
     }
 
     /** Tests: every step of the stair kept at once (the rounds of a while), the way in and the pithead's sign. */

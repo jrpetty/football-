@@ -449,8 +449,25 @@ final class KelpBeds {
         BlockPos[] p = parts(Divers.shedOf(v.id()));
         if (p != null) return p[4];
         BlockPos fire = fire(level, v.id());
-        return fire != null ? fire.relative(Direction.NORTH) : w.bank;
+        return fire != null ? besideFire(level, fire) : w.bank;
     }
+
+    /** [lava473] A step back from the fire, on whichever side there is room: right up against it the diver singed itself every time it dried its kelp. */
+    static BlockPos besideFire(ServerLevel level, BlockPos fire) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos p = fire.relative(d, 2);
+            if (!Arrived.at(level, p)) continue;
+            for (int y : new int[]{ 0, -1, 1 }) {
+                BlockPos at = p.above(y);
+                if (level.getBlockState(at).getCollisionShape(level, at).isEmpty() && level.getFluidState(at).isEmpty()
+                    && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty()
+                    && level.getBlockState(at.below()).isFaceSturdy(level, at.below(), Direction.UP)) return at;
+            }
+        }
+        return fire.relative(Direction.NORTH);
+    }
+
+    public static BlockPos besideFireForTests(ServerLevel level, BlockPos fire) { return besideFire(level, fire); }
 
     /** The drying fire a diver with no shed set down on the bank, if it still burns there. */
     @Nullable

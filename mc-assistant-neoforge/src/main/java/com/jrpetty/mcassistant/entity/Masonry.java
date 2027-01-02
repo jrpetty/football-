@@ -329,7 +329,8 @@ public final class Masonry {
         if (it == Items.STONE_BRICKS) return (ironAge ? 192 : stoneAge ? 128 : 32) + TerraceRows.finishingWant(village, it);
         if (it == Items.SMOOTH_STONE) return (stoneAge ? 16 : 6) + SportVenues.floorWant(village, it);      // [court453] and a batch for the ball court
         if (it == Items.BRICKS) return (ironAge ? 96 : stoneAge ? 32 : 8) + TerraceRows.finishingWant(village, it);
-        if (it == Items.TORCH) return townTorches(village) + minersTorches(village) + CaveDwellers.torchesKept(village);   // [caves] and the cave team's, on top
+        if (it == Items.TORCH) return townTorches(village) + minersTorches(village) + CaveDwellers.torchesKept(village)   // [caves] and the cave team's, on top
+            + Math.min(128, Restore.darkPlaces(village));                                                        // [light473] and the houses' dark lamp places
         // [glass456] and for every window with nothing in it (sixteen panes of six): a city kept forty-eight, with eighteen hundred to glaze.
         if (it == Items.GLASS) return 48 + Math.min(384, (Restore.emptyWindows(village) * 6 + 15) / 16);
         return 0;

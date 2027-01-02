@@ -1771,6 +1771,10 @@ public class IdleFolkGameTests {
         Villages.forgetStock();
         int before = com.jrpetty.mcassistant.entity.Fuel.burnersShareForTests(level, id);
         boolean idle = smelters.get(0).burnCharcoal();
+        com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 100);                                     // [light473] the same, with a hundred lamp places dark
+        int dark = com.jrpetty.mcassistant.entity.Fuel.burnersShareForTests(level, id);
+        com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 0);
+        helper.assertTrue(dark > 0 && dark <= 41, "charcoal burnt for the dark houses, with thirty-two torches in the stores: " + dark);
         com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32));
         Villages.forgetStock();
         int share = com.jrpetty.mcassistant.entity.Fuel.burnersShareForTests(level, id);

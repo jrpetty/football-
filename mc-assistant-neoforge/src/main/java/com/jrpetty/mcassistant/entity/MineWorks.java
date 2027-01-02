@@ -1719,6 +1719,47 @@ public final class MineWorks {
         return folk < 60 || Market.stock(level, w.village, s -> s.is(net.minecraft.tags.ItemTags.LOGS)) >= 2 * com.jrpetty.mcassistant.village.VillageMath.timberMark(folk);
     }
 
+    /**
+     * [lava473] Is there lava about here, near enough to set wood alight? Lava lights whatever burns up to three over it and a block to the side at
+     * each. Greenveld's stair goes down through a lake of it, walled out on every side, with a set of timber at every turn: the posts burnt through,
+     * the lava ran in over the steps, rubble stopped the hole, the next round put the post back, and every miner on the way down was alight.
+     */
+    static boolean lavaAbout(ServerLevel level, BlockPos c, int out, int high) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int x = -out; x <= out; x++) for (int z = -out; z <= out; z++) {
+            p.set(c.getX() + x, c.getY(), c.getZ() + z);
+            if (!Arrived.at(level, p)) continue;
+            for (int y = -4; y <= high + 1; y++) {
+                p.setY(c.getY() + y);
+                if (level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** [lava473] A set of timber near lava taken out: each post and cap rubble in its place, its log the stores'. How many. */
+    static int unframe(ServerLevel level, Works w, BlockPos c, Direction along, int high, java.util.function.BooleanSupplier rubble) {
+        Villages.Village v = Villages.get(w.village);
+        int n = 0;
+        for (BlockPos p : framePlaces(level, c, along, high)) {
+            BlockState was = level.getBlockState(p);
+            if (!was.is(net.minecraft.tags.BlockTags.LOGS) || PlayerBlocks.placed(level, p)) continue;
+            if (!rubble.getAsBoolean()) return n;                                // none to put in its place: it stays, rather than the lava come in
+            level.setBlock(p, ShaftStair.rubble(p.getY()).defaultBlockState(), 3);
+            if (v != null) Crafts.giveBack(level, v, was.getBlock().asItem(), 1);
+            n++;
+        }
+        return n;
+    }
+
+    public static int unframeForTests(ServerLevel level, UUID village, BlockPos c, Direction along, int high) {
+        return lavaAbout(level, c, 5, high) ? unframe(level, works(level, village), c, along, high, () -> true) : 0;
+    }
+
+    public static void frameForTests(ServerLevel level, UUID village, BlockPos c, Direction along, int high) {
+        frame(level, works(level, village), c, along, high);
+    }
+
     /** A timber set across the way here: a post in each wall, a cap over them, of the town's wood; in the rock only. */
     static void frame(ServerLevel level, Works w, BlockPos c, Direction along, int high) {
         frame(level, w, c, along, high, false);
@@ -1756,6 +1797,7 @@ public final class MineWorks {
 
     /** As {@link #frame}; with {@code mend}, a post or a cap put back where rubble stopped the hole it left. */
     static void frame(ServerLevel level, Works w, BlockPos c, Direction along, int high, boolean mend) {
+        if (lavaAbout(level, c, 5, high)) return;                                 // [lava473] no wood by lava
         String wood = wood(level, w);
         BlockState post = log(wood, true).defaultBlockState(), cap = log(wood, false).defaultBlockState();
         if (cap.hasProperty(RotatedPillarBlock.AXIS)) cap = cap.setValue(RotatedPillarBlock.AXIS, along.getClockWise().getAxis());

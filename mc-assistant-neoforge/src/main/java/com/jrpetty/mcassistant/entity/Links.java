@@ -340,7 +340,7 @@ public final class Links {
         int miners = Masonry.minersTorches(village), third = Fuel.floor(Villages.headcount(village)) / 3;
         boolean dark = miners > 0 && there < miners / 4 && Fuel.inStores(level, village) > third;
         boolean saving = f.savingCoal() || f.coalLow() && !dark;   // [economy] or under the floor it keeps (Fuel)
-        if (saving && there >= 8) return null;
+        if (saving && there >= 8 + Math.min(64, Restore.darkPlaces(village))) return null;           // [light473] (more while houses stand dark)
         java.util.function.Predicate<ItemStack> fuel = saving ? s -> s.is(Items.CHARCOAL)
             : s -> s.is(Items.COAL) || s.is(Items.CHARCOAL);
         int lumps = Math.min(Math.min(want > 256 ? 16 : want > 96 ? 8 : 4, (want + 3) / 4), Market.stock(level, village, fuel));

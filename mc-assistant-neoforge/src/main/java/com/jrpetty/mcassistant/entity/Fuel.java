@@ -99,8 +99,9 @@ public final class Fuel {
         if (left <= 0) return 0;
         left = Math.min(left, Market.stock(level, village, SmelterFuel.LOGS) - BURN_KEEP);
         if (left <= 0) return 0;
-        int lights = Market.stock(level, village, s -> s.is(net.minecraft.world.item.Items.TORCH)) >= LIGHTS_TORCHES ? 0
-            : Math.max(0, Math.min(left, LIGHTS_LOGS - (b == null || b[0] != day ? 0 : (int) b[1])));
+        int dark = Restore.darkPlaces(village);                                       // [light473] and the more of both, the more lamp places stand dark
+        int lights = Market.stock(level, village, s -> s.is(net.minecraft.world.item.Items.TORCH)) >= LIGHTS_TORCHES + Math.min(64, dark) ? 0
+            : Math.max(0, Math.min(left, LIGHTS_LOGS + Math.min(48, dark / 4) - (b == null || b[0] != day ? 0 : (int) b[1])));
         if (Market.stock(level, village, s -> s.is(net.minecraft.world.item.Items.IRON_INGOT)) >= com.jrpetty.mcassistant.village.VillageMath.ironWanted(folk)) return lights;
         int raw = Market.stock(level, village, SmelterFuel.IRON_ORE);
         if (raw < 8) for (AssistantEntity a : Villages.folkOf(village)) {

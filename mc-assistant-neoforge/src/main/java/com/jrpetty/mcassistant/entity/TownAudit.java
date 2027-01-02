@@ -397,6 +397,19 @@ public final class TownAudit {
                 ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
                 return by.size();
             }))
+            .then(net.minecraft.commands.Commands.literal("ways").executes(ctx -> {           // [ways473] the doors not got to, against a wall, and who is stuck: all of them
+                Villages.Village v = near(ctx);
+                if (v == null) return 0;
+                StringBuilder sb = new StringBuilder("WAYS ").append(Villages.name(v.id()));
+                int n = 0;
+                for (Finding f : check(ctx.getSource().getLevel(), v).findings()) {
+                    if (!f.check().equals(WayAudit.WAYS)) continue;
+                    n++;
+                    sb.append("\n").append(f.what());
+                }
+                ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
+                return n;
+            }))
             .then(net.minecraft.commands.Commands.literal("hands").executes(ctx -> {          // [crews472] who is out at the town's works, and how far from them
                 Villages.Village v = near(ctx);
                 if (v == null) return 0;

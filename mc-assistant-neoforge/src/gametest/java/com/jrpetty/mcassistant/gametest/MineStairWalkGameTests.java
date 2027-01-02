@@ -286,6 +286,61 @@ public class MineStairWalkGameTests {
         });
     }
 
+    // ============================================================ sw05: timber by lava
+
+    /** [lava473] A stair with sets of timber in it, and lava behind its wall: the sets near the lava come out, stone in their place and not a gap left; those further off stay. */
+    @GameTest(template = "empty", timeoutTicks = 600, batch = "sw05_no_wood_by_lava")
+    public static void sw05_no_wood_by_lava(GameTestHelper helper) {
+        MineWorksGameTests.Rig r = MineWorksGameTests.rig(helper, 7218000, 1);
+        ServerLevel level = r.level();
+        ShaftStair.resetForTests(r.v());
+        MineWorksGameTests.tower(r, TOP - 50);
+        VillageFolkEntity m = dresser(r);
+        for (int i = 0; i < 4; i++) com.jrpetty.mcassistant.entity.Homes.storeForTests(level, Villages.get(r.v()), new ItemStack(Items.OAK_LOG, 64));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, Villages.get(r.v()), new ItemStack(Items.COBBLESTONE, 64));
+        Villages.forgetStock();
+        MineWorks.sinkForTests(level, r.v(), 49, m);
+        ShaftStair.keepAllForTests(level, r.v());
+        helper.runAfterDelay(20, () -> {
+            BlockPos deep = MineWorks.stepForTests(level, r.v(), 42).get(0), high = MineWorks.stepForTests(level, r.v(), 6).get(0);
+            int above = logs(level, high);
+            // Lava behind the wall on the side away from the shaft.
+            int dx = Integer.signum(deep.getX() - r.sx()), dz = Integer.signum(deep.getZ() - r.sz());
+            BlockPos lava = Math.abs(deep.getX() - r.sx()) >= Math.abs(deep.getZ() - r.sz()) ? deep.offset(4 * dx, 0, 0) : deep.offset(0, 0, 4 * dz);
+            int before = lit(level, lava);
+            level.setBlock(lava, Blocks.LAVA.defaultBlockState(), 2);
+            ShaftStair.keepAllForTests(level, r.v());
+            ShaftStair.keepAllForTests(level, r.v());
+            int after = lit(level, lava), stay = logs(level, high);
+            Kit.log("[VT] sw05 logs round the step by the lava: " + before + ", then " + after + "; round the one far over it: " + above + ", then " + stay + "; lava at " + lava.toShortString());
+            // And a post burnt through, the lava in over the steps far down: the next round stops it, wherever the round had got to.
+            BlockPos low = MineWorks.stepForTests(level, r.v(), 40).get(0);
+            level.setBlock(low, Blocks.LAVA.defaultBlockState(), 2);
+            ShaftStair.upkeepForTests(level, r.v());
+            boolean gone = level.getFluidState(low).isEmpty();
+            level.setBlock(low, Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(lava, Blocks.STONE.defaultBlockState(), 2);
+            helper.assertTrue(gone, "the lava off the steps in one round");
+            helper.assertTrue(before >= 3 && above >= 5, "sets of timber to begin with: " + before + ", " + above);
+            helper.assertTrue(after == 0, "no wood left by the lava: " + after);
+            helper.assertTrue(stay == above, "the others left standing: " + stay + " of " + above);
+            MineWorksGameTests.done(helper);
+        });
+    }
+
+    /** The wood lava here could set alight: up to three over it, a block to the side at each, and one more across. */
+    private static int lit(ServerLevel level, BlockPos lava) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(lava.offset(-4, 0, -4), lava.offset(4, 4, 4))) if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.LOGS)) n++;
+        return n;
+    }
+
+    private static int logs(ServerLevel level, BlockPos c) {
+        int n = 0;
+        for (BlockPos p : BlockPos.betweenClosed(c.offset(-3, -1, -3), c.offset(3, ShaftStair.HEAD + 1, 3))) if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.LOGS)) n++;
+        return n;
+    }
+
     // ============================================================ sw02: a mine on sand
 
     /**

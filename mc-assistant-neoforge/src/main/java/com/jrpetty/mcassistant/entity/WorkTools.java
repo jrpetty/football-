@@ -498,7 +498,7 @@ public final class WorkTools {
         if (tunnelSteps != 1 && since < PROP_EVERY) return;
         if (f.countCarried(WorkTools::prop) == 0) return;
         BlockPos at = cursor.relative(dir.getOpposite());
-        if (!propFits(level, at)) return;
+        if (!propFits(level, at) || MineWorks.lavaAbout(level, at, 4, 2)) return;       // [lava473] (nor a prop where lava would set it alight)
         if (f.removeMatching(WorkTools::prop, 1) != 1) return;
         PitPropBlock.stand(level, at, dir.getClockWise().getAxis(), WorkItems.PIT_PROP.get());
         level.playSound(null, at, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0F, 0.85F);

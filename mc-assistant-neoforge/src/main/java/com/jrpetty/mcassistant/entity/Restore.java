@@ -479,6 +479,7 @@ public final class Restore {
         BETWEEN.clear();
         TOLD.clear();
         EMPTY_WINDOWS.clear();
+        DARK.clear();
         REPAIRED.clear();
         TALLY.clear();
         LAST.clear();
@@ -831,11 +832,30 @@ public final class Restore {
     }
 
     private static void countWindows(UUID village) {
-        int n = 0;
+        int n = 0, dark = 0;
         Map<Long, Job> q = QUEUE.get(village);
-        if (q != null) for (Job j : q.values()) for (Fix f : j.fixes) if (f.want() != null && f.want().part() == BuildGoal.Part.WINDOW) n++;
+        if (q != null) for (Job j : q.values()) for (Fix f : j.fixes) {
+            if (f.want() == null) continue;
+            if (f.want().part() == BuildGoal.Part.WINDOW) n++;
+            else if (f.want().part() == BuildGoal.Part.LANTERN || f.want().part() == BuildGoal.Part.TORCH) dark++;
+        }
         EMPTY_WINDOWS.put(village, n);
+        DARK.put(village, dark);
     }
+
+    /**
+     * [light473] The lamp places in the town's buildings with no light at them, at the last look over them: what its torches are made for on top of the
+     * mines' and the lamp posts' (Masonry.keep, Links.torches) and charcoal burnt for (Fuel). Nobody counted them: a town with seventeen hundred logs
+     * and two hundred and thirty dark lamp places kept its torches at the two dozen its miners had left, and made no more.
+     */
+    private static final Map<UUID, Integer> DARK = new ConcurrentHashMap<>();
+
+    public static int darkPlaces(UUID village) {
+        return DARK.getOrDefault(village, 0);
+    }
+
+    /** Tests: so many of them dark. */
+    public static void darkForTests(UUID village, int n) { DARK.put(village, n); }
 
     /** Every building looked over now (the operator's command, the smoke): how many. */
     public static int surveyAll(ServerLevel level, Villages.Village v) {

@@ -233,6 +233,16 @@ public class WeatherFuelGameTests {
         Kit.log("wf01 the stores' torches: " + torches + "; coal " + coalLeft + ", charcoal " + charcoalLeft + ", torches " + torchesMade);
         helper.assertTrue(coalLeft == 8 && charcoalLeft == 0 && torchesMade == 16,
             "the stores' torches made of the charcoal, the coal left alone: coal " + coalLeft + ", charcoal " + charcoalLeft + ", torches " + torchesMade);
+        // [light473] Sixteen will do it while it saves its coal; with its houses' lamp places dark it makes more, of charcoal still.
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, Villages.get(id), new ItemStack(Items.CHARCOAL, 4));
+        Villages.forgetStock();
+        String enough = Links.torches(smelter, level);
+        com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 40);
+        String more = Links.torches(smelter, level);
+        com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 0);
+        Villages.forgetStock();
+        helper.assertTrue(enough == null && more != null && Market.stock(level, id, s -> s.is(Items.TORCH)) == 32 && Market.stock(level, id, s -> s.is(Items.COAL)) == 8,
+            "more for the dark houses, and the coal still left alone: " + enough + ", then " + more);
         int logsBefore = Market.stock(level, id, s -> s.is(ItemTags.LOGS));
         boolean burning = smelter.burnCharcoal();
         int drawn = logsBefore - Market.stock(level, id, s -> s.is(ItemTags.LOGS));
