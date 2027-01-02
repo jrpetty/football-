@@ -1351,7 +1351,7 @@ public final class FieldTools {
         Item barrel = FieldItems.RAIN_BARREL_ITEM.get();
         List<Object[]> places = barrelPlaces(level, v);
         if (places.isEmpty()) return;
-        Object[] first = places.get(0);
+        Object[] first = underWay(places, TownJobs.calledTo(level, v.id(), WORKS));
         BlockPos spot = (BlockPos) first[0];
         String where = (String) first[1];
         if (Market.stock(level, v.id(), s -> s.is(barrel)) > 0) {
@@ -1375,6 +1375,15 @@ public final class FieldTools {
         } finally {
             Economy.closeCraft();
         }
+    }
+
+    /**
+     * [barrel476] The place its hand is on the way to already, if it is still one of them, else the first. (The list's order changes with who is about:
+     * one hand with a barrel to set was sent from one field's edge to the next field's and back till it was let go, at the spot and nothing set.)
+     */
+    static Object[] underWay(List<Object[]> places, @Nullable BlockPos to) {
+        if (to != null) for (Object[] p : places) if (((BlockPos) p[0]).closerThan(to, 4.0)) return p;
+        return places.get(0);
     }
 
     /** Where a barrel is wanted: {spot, "by the smithy"}, the workshops first, then the fields. */

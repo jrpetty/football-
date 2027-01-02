@@ -79,6 +79,9 @@ public final class TownJobs {
         int turned;
         /** [trip459] Since when it has stood at its spot with its works asking for it elsewhere, or -1. */
         long thereAt = -1;
+        /** [near476] The nearest it has been to where it is going, in blocks, and when it last got nearer. */
+        double nearest = Double.MAX_VALUE;
+        long nearerAt = -100000L;
 
         /** [0.381.0] When it last did a piece of the work. */
         long workedAt = -1;
@@ -281,6 +284,8 @@ public final class TownJobs {
         AssistantEntity.StationTask trade = f.stationTask();
         if (PostStints.busy(f)) return "post";                       // [roles-e] at its post's work: the wagon, the town's plans
         if (Seating.sitting(f) || Outings.underWay(f) || MarketDay.keeping(f) || MarketDay.shopping(f)) return "their own time";   // [lifefix] sat out, out for the evening, at the market
+        // [ferry476] Sat at the oars till dusk, or on its way across: a town's ferryman was down for a tower of its wall all day, and never left the boat.
+        if (Transport.busy(f)) return "at the ferry";
         if (SeedRun.sowing(f)) return "its own field first";                                         // [seed454]
         if (hungry && feeds(trade) && !(idleHand && f.workedOut())) return "the town's food first";   // [growth5] the fields first
         // [growth24] the age waits on the mine; [tp43] but its miners are the first hands for the bridge out to it
@@ -466,7 +471,9 @@ public final class TownJobs {
         // there in its turn is let go for another as ever.
         // [0.381.0] Its turn runs from when it gets there (c.since, below), its way there on top of it.
         if (!(MINEWAY.equals(works) && c.pieces > 0)
-                && now - c.since > (works.startsWith("road/") || wall(works) ? ROAD_SHIFT : SHIFT) + (c.pieces == 0 ? c.walk : 0L)) {
+                // [stuck476] The long turn at a road or a wall is for the one that got there: a hand with no way to it stood in a pond from breakfast to dusk.
+                && !(c.pieces == 0 && closing(f, c, now))                     // [near476]
+                && now - c.since > (c.pieces > 0 && (works.startsWith("road/") || wall(works)) ? ROAD_SHIFT : SHIFT) + (c.pieces == 0 ? c.walk : 0L)) {
             // Its turn is done: back to its own work, and the next call sends somebody else.
             if (c.pieces == 0) LOG_LIFE.info("[MCA-TOWNJOBS] {}: {} never got to its work ({}) at {} in {} ticks: it is at {}, {}", Villages.name(id),
                 f.displayNameCap(), c.what, at.toShortString(), now - c.since, f.blockPosition().toShortString(), Math.round(Math.sqrt(f.blockPosition().distSqr(at))) + " off, turned " + c.turned + " times; its way: " + c.ways);
@@ -495,7 +502,7 @@ public final class TownJobs {
             c.turned = there ? 0 : c.turned + 1;
             c.thereAt = -1;
         }
-        if (c.at == null || !sameArea) { c.sentAt = now; c.unreach = false; }   // [vision27]
+        if (c.at == null || !sameArea) { c.sentAt = now; c.unreach = false; c.nearest = Double.MAX_VALUE; c.nearerAt = now; }   // [vision27]
         c.at = at.immutable();
         c.spotCalledAt = now;
         c.what = what;
@@ -507,8 +514,13 @@ public final class TownJobs {
         // [0.381.0] Or from the edge over it, well above: the foot of a cliff filled from its top, the earth tipped down. (Five up or down
         // was all that counted, whatever this said, and hand after hand stood on a ledge seven over its work till its turn ran out.)
         double over = f.getY() - at.getY();
-        boolean stuckNear = (c.unreach || now - c.sentAt > 600L) && f.getNavigation().isDone() && beside(f, at, REACH * 2 + 2)
-            && over >= -8 && over <= (wall(works) ? 30 : 20);              // [footing469] (the foot of a gate tower in a lake, twenty-one under its top)
+        // [lake476] A pier of the wall out in a lake, or the foot of one under its own deck: from the shore, or from as far along the deck as it goes. (It
+        // stood fifteen blocks off it, one further than it could reach, from breakfast to dusk.) Nor does it go on looking for a way down off a
+        // gatehouse's roof to the footing straight under it, once it has come no nearer for a while.
+        boolean wet = wall(works) && inALake(level, at);
+        boolean stuckNear = (c.unreach || now - c.sentAt > 600L) && (f.getNavigation().isDone() || now - c.nearerAt > NO_NEARER)
+            && beside(f, at, wet ? LAKE_REACH : REACH * 2 + 2)
+            && over >= (wall(works) ? -14 : -8) && over <= (wall(works) ? 30 : 20);              // [footing469] (the foot of a gate tower in a lake, twenty-one under its top)
         boolean round = sameArea && c.pieces > 0 && c.round != null && now - c.roundAt < 160L && beside(f, c.at, REACH * 2);   // [laid418] at the far side of the job
         if (near(f, at, REACH) || stuckNear || round) {
             // [idle418] And a bridge's hand, stood on the bank all morning for want of a plank for it.
@@ -537,6 +549,35 @@ public final class TownJobs {
         }
         onward(f, c, at, now);
         return false;
+    }
+
+    /** [lake476] How far off a hand at the wall works at what stands in a lake; and how long it comes no nearer before it works from where it is. */
+    private static final int LAKE_REACH = 24;
+    private static final long NO_NEARER = 300L;
+
+    /** [lake476] Is this spot in deep water, or on the top of it? */
+    private static boolean inALake(ServerLevel level, BlockPos at) {
+        BlockPos.MutableBlockPos p = at.mutable();
+        if (level.getFluidState(p).isEmpty()) p.move(net.minecraft.core.Direction.DOWN);
+        return !level.getFluidState(p).isEmpty() && !level.getFluidState(p.move(net.minecraft.core.Direction.DOWN)).isEmpty();
+    }
+
+    /** [near476] A hand not at its work yet is still on its way while it has come nearer in so long, and no longer than so long in all. */
+    private static final long GAINING = 500L, AT_MOST = 9000L;
+
+    private static void gains(VillageFolkEntity f, Crew c, long now) {
+        double d = Math.sqrt(f.blockPosition().distSqr(c.at));
+        if (d > c.nearest - 2.0) return;
+        c.nearest = d;
+        c.nearerAt = now;
+    }
+
+    /**
+     * [near476] Is it nearly there, or there already and waiting for its works to come round to it? Then its turn is not over. (A hand called from three
+     * hundred blocks off was let go nine short of the street it had walked to, and another four off the tree it was to trim, and the next was called.)
+     */
+    private static boolean closing(VillageFolkEntity f, Crew c, long now) {
+        return now - c.since < AT_MOST && now - c.nearerAt < GAINING;
     }
 
     /** A step further on its way there. */
@@ -940,6 +981,7 @@ public final class TownJobs {
             return false;
         }
         keepAwake(level, f, c);
+        gains(f, c, level.getGameTime());
         if (atTheChest(f, c, level.getGameTime())) return true;      // [0.381.0]
         boolean there = near(f, c.at, REACH - 1);
         time(level, f, key, c, there || near(f, c.at, REACH) && f.getNavigation().isDone());

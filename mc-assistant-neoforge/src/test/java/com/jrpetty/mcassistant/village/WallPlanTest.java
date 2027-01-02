@@ -210,4 +210,24 @@ class WallPlanTest {
             }
         }
     }
+
+    /** [place476] A hand builds the wall up where it is before it goes along, and not past what it cannot do there. */
+    @Test
+    void onePlaceAtATime() {
+        // {x, y, z}, the lowest first: a course along thirty blocks, then the next over it
+        int[][] at = new int[62][];
+        for (int i = 0; i < 31; i++) { at[i] = new int[]{ i, 64, 0 }; at[31 + i] = new int[]{ i, 65, 0 }; }
+        java.util.function.IntUnaryOperator x = i -> at[i][0], z = i -> at[i][2];
+        assertEquals(0, WallPlan.nextPlace(62, x, z, null, i -> true));                          // nobody at it: the lowest of all
+        assertEquals(20 - WallPlan.PLACE, WallPlan.nextPlace(62, x, z, new int[]{ 20, 0 }, i -> true));
+        // its own place done to the first course: the second there, not the first at the far end
+        int next = WallPlan.nextPlace(62, x, z, new int[]{ 5, 0 }, i -> !(at[i][1] == 64 && at[i][0] <= 15));
+        assertEquals(65, at[next][1]);
+        assertEquals(0, at[next][0]);
+        // its place all done: the nearest along the line
+        next = WallPlan.nextPlace(62, x, z, new int[]{ 5, 0 }, i -> at[i][0] > 15);
+        assertEquals(16, at[next][0]);
+        assertEquals(64, at[next][1]);
+        assertEquals(-1, WallPlan.nextPlace(62, x, z, new int[]{ 5, 0 }, i -> false));
+    }
 }

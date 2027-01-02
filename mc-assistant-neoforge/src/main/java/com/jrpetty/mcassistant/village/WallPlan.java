@@ -456,4 +456,25 @@ public final class WallPlan {
         }
         return out;
     }
+
+    /** [place476] How far along the wall is still the one place. */
+    public static final int PLACE = 10;
+
+    /**
+     * [place476] Of so many blocks to do, in the order they would be done in (the lowest first, or the highest when it comes down), the one to do next for
+     * a hand that is here: the first of them within {@link #PLACE} blocks of it along the ground, else the nearest. The first of all with nobody at it
+     * ({@code from} null); -1 if none will do.
+     */
+    public static int nextPlace(int n, java.util.function.IntUnaryOperator x, java.util.function.IntUnaryOperator z, int[] from, java.util.function.IntPredicate ok) {
+        int best = -1, least = Integer.MAX_VALUE;
+        for (int i = 0; i < n; i++) {
+            int d = from == null ? 0 : Math.abs(x.applyAsInt(i) - from[0]) + Math.abs(z.applyAsInt(i) - from[1]);
+            if (d <= PLACE) d = 0;
+            if (d >= least || !ok.test(i)) continue;
+            if (d == 0) return i;
+            least = d;
+            best = i;
+        }
+        return best;
+    }
 }

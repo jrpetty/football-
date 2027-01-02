@@ -1440,6 +1440,48 @@ public class DefenceGameTests {
     }
 
     /**
+     * [lake476] A pier of the wall eighteen blocks out in a lake: its hand works at it from the shore. (It stood there all day, out of reach by a step or
+     * two, and was let go at dusk, and the next day another.) And the ferryman at the oars is not called to it at all.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "dw19_a_pier_in_the_lake")
+    public static void dw19_a_pier_in_the_lake(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        final int x = 1811000;
+        ground(level, x, Z, 80);
+        BlockPos heart = flat(level, x, Z, 40);
+        level.setDayTime((level.getDayTime() / 24000L + 1) * 24000L + 1500L);
+        level.updateSkyBrightness();
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(a != null, "a town");
+        UUID village = a.ownerId();
+        Villages.Village v = Villages.get(village);
+        for (int i = 1; i < 16; i++) {
+            VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart.offset(-16 + 4 * (i % 9), 0, 6 + 3 * (i / 9)), 0.0F);
+            if (f != null) f.insertItem(new ItemStack(Items.BREAD, 32));
+        }
+        for (int dx = 28; dx <= 70; dx++) for (int dz = -30; dz <= 30; dz++) for (int dy = -1; dy >= -3; dy--) {
+            level.setBlock(heart.offset(dx, dy, dz), (dy == -3 ? Blocks.STONE : Blocks.WATER).defaultBlockState(), 2 | 16);
+        }
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
+        BlockPos pier = heart.offset(28 + 17, 0, 0);
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t % 20 != 0 || t < 20) return;
+            boolean at = com.jrpetty.mcassistant.entity.TownJobs.atWork(level, v, "the town wall", pier, "building a pier of the wall");
+            if (!at) {
+                if (t >= 2800) { com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true); helper.fail("nobody at the pier by " + t); }
+                return;
+            }
+            VillageFolkEntity hand = com.jrpetty.mcassistant.entity.TownJobs.handAt(level, village, "the town wall");
+            Kit.log("dw19 at the pier by " + t + ": " + (hand == null ? "nobody" : hand.blockPosition().subtract(pier).toShortString() + " from it, wet " + hand.isInWater()));
+            com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+            helper.assertTrue(hand != null && !hand.isInWater(), "on dry land");
+            helper.succeed();
+        });
+    }
+
+    /**
      * [square475] Another town's square is nobody else's ground: no lot there nor facing it, a building set out on it goes to another lot, and one that
      * stands on it is given up and taken down. Its own town's buildings there stay.
      */

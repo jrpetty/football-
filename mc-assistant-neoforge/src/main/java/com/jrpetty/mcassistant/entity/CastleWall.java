@@ -2447,15 +2447,17 @@ public final class CastleWall {
             .thenComparingInt(i -> todo.get(i).role() == Role.AIR ? 0 : 1));
         // [held458] Past a block nobody can lay just now (a lamp with nothing to stand on yet, somebody's ground): the lowest was always gone to
         // first, whatever came of it, and a stretch with one such had a hand walk two hundred blocks to it four times over and not a stone laid.
-        BlockPos first = null;
-        for (Integer i : idx) {
-            BlockPos p = todo.get(i).pos();
-            if (mode == HAND && (st.passed.getOrDefault(p, Long.MIN_VALUE) > level.getGameTime()
-                || TownJobs.outOfTheWay(v.id(), works, overTheWater(level, p), level.getGameTime()) || !allows(level, w, p))) continue;   // (nor where hand after hand never got to)
-            first = p;
-            break;
-        }
-        if (first == null) return 0;
+        // [place476] And one place at a time, the lowest there first: the lowest of the whole stretch was next whatever it was, so that a hand laid ten and
+        // ran to the other end of it for the next ten, and nine of its turns in ten went by with it on its way.
+        BlockPos from = mode == HAND ? whereAt(level, v, works) : null;
+        int at = WallPlan.nextPlace(idx.length, i -> todo.get(idx[i]).pos().getX(), i -> todo.get(idx[i]).pos().getZ(),
+            from == null ? null : new int[]{ from.getX(), from.getZ() }, i -> {
+                BlockPos p = todo.get(idx[i]).pos();
+                return mode != HAND || st.passed.getOrDefault(p, Long.MIN_VALUE) <= level.getGameTime()
+                    && !TownJobs.outOfTheWay(v.id(), works, overTheWater(level, p), level.getGameTime()) && allows(level, w, p);   // (nor where hand after hand never got to)
+            });
+        if (at < 0) return 0;
+        BlockPos first = todo.get(idx[at]).pos();
         if (mode == HAND && !TownJobs.atWork(level, v, works, overTheWater(level, first), "building " + name + " of the town wall")) return -1;
         int set = 0;
         List<BlockPos> no = new ArrayList<>();
@@ -2472,6 +2474,15 @@ public final class CastleWall {
         if (set > 0 || mode != HAND) return set;
         if (!st.refused) for (BlockPos p : no) st.passed.put(p, level.getGameTime() + LEFT);      // [held458] (no stone to be had is another matter)
         return NOTHING;
+    }
+
+    /** [place476] Where this crew's hand is at work, or on its way to; else where it stands; null with nobody at it. */
+    @Nullable
+    private static BlockPos whereAt(ServerLevel level, Villages.Village v, String works) {
+        BlockPos at = TownJobs.calledTo(level, v.id(), works);
+        if (at != null) return at;
+        VillageFolkEntity f = TownJobs.handAt(level, v.id(), works);
+        return f == null ? null : f.blockPosition();
     }
 
     /** [wall456] Where a hand is called to for a footing under water: the top of the water over it. */
@@ -2714,7 +2725,9 @@ public final class CastleWall {
      *  taken, or -1 while a hand is on its way. */
     private static int trimDown(ServerLevel level, Villages.Village v, List<BlockPos> over, int mode, int batch, String works) {
         over.sort(Comparator.comparingInt((BlockPos p) -> -p.getY()));
-        BlockPos first = over.get(0);
+        BlockPos from = mode == HAND ? whereAt(level, v, works) : null;                            // [place476]
+        BlockPos first = over.get(Math.max(0, WallPlan.nextPlace(over.size(), i -> over.get(i).getX(), i -> over.get(i).getZ(),
+            from == null ? null : new int[]{ from.getX(), from.getZ() }, i -> true)));
         if (mode == HAND && !TownJobs.atWork(level, v, works, first, "taking the town wall down to its height")) return -1;
         int n = 0;
         for (BlockPos p : over) {
