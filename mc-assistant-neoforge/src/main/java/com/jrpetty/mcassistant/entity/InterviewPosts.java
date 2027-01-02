@@ -125,7 +125,7 @@ final class InterviewPosts {
                 case LIBRARIAN -> "town librarian";
                 case CONSTABLE -> "constable";
                 case CAVE_LEADER -> "leader of the cave team";
-                case CAVE_PLACE -> "place on the cave team";
+                case CAVE_PLACE -> "cave hand";                             // [said489] "the post of place on the cave team"
                 case FERRYMAN -> "ferryman";
                 case AUCTIONEER -> "auctioneer";
                 case BANKER -> "bank clerk";

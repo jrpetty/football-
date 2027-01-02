@@ -23,7 +23,7 @@ import java.util.UUID;
  * each post the town filled at interview, and what each candidate's card says of it. Interviews (the running of them)
  * reads and writes it; an interview half-held when the world was saved is held again from the start (Interviews.load).
  */
-public final class InterviewBook extends SavedData {
+public final class InterviewBook extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_interviews";
     /** How many held interviews each town keeps in its book. */

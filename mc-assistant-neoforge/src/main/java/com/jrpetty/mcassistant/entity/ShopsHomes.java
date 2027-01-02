@@ -14,10 +14,17 @@ public final class ShopsHomes {
 
     /** One round for this town. */
     public static void tick(ServerLevel level, Villages.Village v) {
+        long t0 = System.nanoTime();
         ServicePoints.fitOut(level, v);
+        long t1 = System.nanoTime();
         HomeLife.tick(level, v);                     // [home-making] the households' plans, evenings and mornings at home
+        long t2 = System.nanoTime();
         WorkStock.tick(level, v);
+        long t3 = System.nanoTime();
         if (ShopStock.open(v.id())) ShopBusiness.review(level, v);
+        long t4 = System.nanoTime();
+        if (t4 - t0 > 25_000_000L) com.mojang.logging.LogUtils.getLogger().info("[MCA-SLOW] {}: shops and homes, {} ms: counters {}, homes {}, workshops' chests {}, the shops' books {}",
+            Villages.name(v.id()), (t4 - t0) / 1_000_000L, (t1 - t0) / 1_000_000L, (t2 - t1) / 1_000_000L, (t3 - t2) / 1_000_000L, (t4 - t3) / 1_000_000L);
         long day = level.getDayTime() / 24000L, t = level.getDayTime() % 24000L;
         if (CLAIMED.getOrDefault(v.id(), -1L) != day) {
             CLAIMED.put(v.id(), day);

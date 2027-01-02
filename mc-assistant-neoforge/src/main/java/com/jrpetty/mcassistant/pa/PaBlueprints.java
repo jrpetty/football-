@@ -20,7 +20,7 @@ import java.util.UUID;
  * [featpa] The buildings a player has shown their assistant, kept by name in its menu (Orders > Blueprints): its own
  * saved data, keyed by player, apart from the assistant's record (a body lost and stood up again keeps them).
  */
-public final class PaBlueprints extends SavedData {
+public final class PaBlueprints extends com.jrpetty.mcassistant.SavedBook {
 
     public static final String ID = "mc_assistant_pa_blueprints";
     /** The most a player keeps (the oldest go first). */

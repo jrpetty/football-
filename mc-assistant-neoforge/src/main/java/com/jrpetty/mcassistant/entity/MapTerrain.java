@@ -39,7 +39,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>The territory (Borders) reads it too: water and bare rock are harder ground to hold than grass.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class MapTerrain extends SavedData {
+public final class MapTerrain extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_terrain";
     /** Samples a side in a chunk: one every four blocks. */

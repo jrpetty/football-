@@ -33,7 +33,7 @@ import java.util.UUID;
  * it has done there), the risks a player runs for what it did (a cut taken off the smugglers may yet come out),
  * and when each town last had a story, so a town is not one long adventure.
  */
-public final class QuestBook extends SavedData {
+public final class QuestBook extends com.jrpetty.mcassistant.SavedBook {
 
     static final String ID = "mc_assistant_quests";
 

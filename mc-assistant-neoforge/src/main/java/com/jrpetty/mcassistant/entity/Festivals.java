@@ -80,7 +80,7 @@ import java.util.function.Predicate;
  * <p>A festival kept is a happier town for a few days (Contentment), and each one who was there remembers it.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Festivals extends SavedData {
+public final class Festivals extends com.jrpetty.mcassistant.SavedBook {
 
     public enum Feast {
         MAYPOLE("the May dance", "maypole"), BONFIRE("the midsummer bonfire", "bonfire"), FAIR("the town fair", "fair"),

@@ -39,7 +39,7 @@ import java.util.UUID;
  * (WallMasons), with the breaches and whatever else the war knocked down. Nothing is mended out of sight.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class SiegeDamage extends SavedData {
+public final class SiegeDamage extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_siege_damage";
     /** The most worn blocks remembered in a level (the oldest forgotten first). */

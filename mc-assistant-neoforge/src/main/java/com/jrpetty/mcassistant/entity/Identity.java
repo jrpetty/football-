@@ -55,7 +55,7 @@ import java.util.function.Function;
  * <p>The other two groups of this work (perks; culture and flavour) add their parts through {@link #contribute} (a
  * section of the page) and {@link #contributeTag} (a few words of the board's summary line).
  */
-public final class Identity extends SavedData {
+public final class Identity extends com.jrpetty.mcassistant.SavedBook {
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 

@@ -48,7 +48,7 @@ import java.util.UUID;
  * </ul>
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Detective extends SavedData {
+public final class Detective extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_detective";
     /** Case numbers start here, clear of Crime's and Justice's. */

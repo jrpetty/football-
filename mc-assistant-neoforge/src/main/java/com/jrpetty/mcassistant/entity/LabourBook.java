@@ -24,7 +24,7 @@ import java.util.UUID;
  * the town's day-by-day record (the wage index by trade, the employed and the unemployed, the openings, the hirings, the
  * quits and the lay-offs). LabourMarket runs the market; this only keeps it.
  */
-public final class LabourBook extends SavedData {
+public final class LabourBook extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_labour";
     /** How many closed openings and days of history each town keeps. */

@@ -46,7 +46,7 @@ public final class Belonging {
 
     // ------------------------------------------------------------------ kept with the world
 
-    static final class Store extends SavedData {
+    static final class Store extends com.jrpetty.mcassistant.SavedBook {
         CompoundTag root = new CompoundTag();
 
         static Store load(CompoundTag tag, HolderLookup.Provider p) {

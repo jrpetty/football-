@@ -500,8 +500,12 @@ public final class Contests {
         f.lastLeisureTick = f.tickCount;
         if (race.stage == LINEUP) {
             BlockPos s = race.track.startOf(lane);
-            if (f.position().distanceToSqr(s.getX() + 0.5, f.getY(), s.getZ() + 0.5) > 1.0) {
-                if (f.getNavigation().isDone() || f.tickCount % 40 == 0) f.getNavigation().moveTo(s.getX() + 0.5, s.getY(), s.getZ() + 0.5, 1.0);
+            // [line489] On its mark, or a step off it with the next child in the way: it waits there, and tries for the mark itself now and then. (Eight
+            // children at the start line were each sent the last block every tick until the race was off.)
+            double off = f.position().distanceToSqr(s.getX() + 0.5, f.getY(), s.getZ() + 0.5);
+            boolean done = f.getNavigation().isDone();
+            if (off > 1.0 && !(done && off <= 4.0 && f.tickCount % 40 != 0)) {
+                if (f.tickCount % 40 == 0 || done && f.tickCount % 10 == 0) f.getNavigation().moveTo(s.getX() + 0.5, s.getY(), s.getZ() + 0.5, 1.0);
             } else {
                 f.getNavigation().stop();
                 BlockPos end = race.track.finishOf(lane);
@@ -510,7 +514,7 @@ public final class Contests {
             return true;
         }
         BlockPos end = race.track.finishOf(lane).relative(race.track.along(), 2);
-        if (f.getNavigation().isDone() || f.tickCount % 20 == 0) {
+        if (f.tickCount % 20 == 0 || f.getNavigation().isDone() && f.tickCount % 5 == 0) {          // [line489]
             f.getNavigation().moveTo(end.getX() + 0.5, end.getY(), end.getZ() + 0.5, race.pace.getOrDefault(f.getUUID(), 1.0));
         }
         if (f.getRandom().nextInt(200) == 0) FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "Wheee!", "I'm winning!", "Wait for me!"));

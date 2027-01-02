@@ -18,7 +18,7 @@ import java.util.UUID;
  * folk, and the parties by number; written down as it changes, so a vote half cast, a bridge half built or a
  * family waiting by the road when the world was saved are all still there when it is loaded.
  */
-public final class CivicRecord extends SavedData {
+public final class CivicRecord extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_civic_votes";
 

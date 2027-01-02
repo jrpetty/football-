@@ -325,8 +325,9 @@ public final class AgeSites {
                 double ang = Math.PI * 2 * i / ways;
                 int x = c.getX() + (int) Math.round(Math.cos(ang) * ring), z = c.getZ() + (int) Math.round(Math.sin(ang) * ring);
                 if (!Arrived.here(level, x >> 4, z >> 4)) { UNSEEN[0]++; continue; }
-                if (walk != null && !(walk.covers(x, z) ? walk.reaches(x, z, mine + 2) : overland(level, walk, c, x, z))) continue;
-                if (!past && onAStreet(v, x, z, mine)) continue;
+                // [edge489] What is quickly told first, and the looks over the ground itself (the street under it, the dry way in from it) only for a place
+                // nothing else rules out: four thousand places, asked the long way round, were a third of a second in one tick.
+                if (walk != null && walk.covers(x, z) && !walk.reaches(x, z, mine + 2)) continue;
                 net.minecraft.core.Direction back = Math.abs(Math.cos(ang)) >= Math.abs(Math.sin(ang))
                     ? (Math.cos(ang) > 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST)
                     : (Math.sin(ang) > 0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH);
@@ -351,6 +352,8 @@ public final class AgeSites {
                 if (Villages.onFarmland(id, dx, dz, hx, hz) || MineGround.anyMeets(x - hx - 1, z - hz - 1, x + hx + 1, z + hz + 1)
                     || CastleWall.onRing(id, dx, dz, hx, hz) || Railways.crosses(id, x - hx, z - hz, x + hx, z + hz)) continue;
                 if (setAside(id, x - hx, z - hz, x + hx, z + hz)) continue;
+                if (!past && onAStreet(v, x, z, mine)) continue;
+                if (walk != null && !walk.covers(x, z) && !overland(level, walk, c, x, z)) continue;
                 int[] slope = sloping ? sloping(level, x, z, hx, hz) : null;
                 BlockPos ground = !sloping ? KnightManors.level(level, x, z, hx, hz) : slope == null ? null : new BlockPos(x, slope[0], z);
                 if (ground == null || sloping && slope[1] + EACH_BLOCK * ring >= least) continue;

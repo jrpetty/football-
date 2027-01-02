@@ -46,7 +46,7 @@ import java.util.function.Predicate;
  * page (the world's wonders and who holds each), the board, the chronicle and the gazette, and /village perks
  * wonders.
  */
-public final class Wonders extends SavedData {
+public final class Wonders extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_wonders";
 

@@ -351,7 +351,7 @@ public final class Ships {
     // ================================================================== the books
 
     /** The world's ships (on the overworld's data). */
-    public static final class Book extends SavedData {
+    public static final class Book extends com.jrpetty.mcassistant.SavedBook {
         final Map<UUID, Ship> ships = new LinkedHashMap<>();
         /** Coin owed to players from their ships and their shares, till they draw it. */
         final Map<UUID, Integer> owed = new LinkedHashMap<>();

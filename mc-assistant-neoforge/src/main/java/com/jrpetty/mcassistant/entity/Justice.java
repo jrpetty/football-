@@ -67,7 +67,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * credit ({@link #recordScore}). Kept with the world.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Justice extends SavedData {
+public final class Justice extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_justice";
     /** Case numbers start here, clear of the folk's petty cases (Crime) the jury shares its seats with. */

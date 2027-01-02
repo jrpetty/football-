@@ -24,7 +24,7 @@ import java.util.UUID;
  * <p>The rest of a village's state rides on its folk (see Villages.restore). Its
  * history is too long for that, so it lives in the world's own data.
  */
-public final class Chronicle extends SavedData {
+public final class Chronicle extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_chronicle";
     private static final int KEEP = 400;

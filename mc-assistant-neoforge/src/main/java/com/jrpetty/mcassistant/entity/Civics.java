@@ -56,7 +56,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * the commands, and the player's right-clicks at the board and the post office.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Civics extends SavedData {
+public final class Civics extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_civics";
     /** The round of the towns: every five seconds. */

@@ -30,7 +30,7 @@ import java.util.UUID;
  * the town keeps up once a bridge is open: a block that has gone (a light it could not hang, a railing knocked out) is laid
  * again (BridgeKit.keep).
  */
-public final class BridgeBook extends SavedData {
+public final class BridgeBook extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_bridges";
 

@@ -26,7 +26,7 @@ import java.util.UUID;
  * <p>The rest of a village's state rides on its folk (see Villages.restore); a town
  * of a hundred buildings is too much for every folk to carry, so it lives here.
  */
-public final class Ledger extends SavedData {
+public final class Ledger extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_ledger";
 

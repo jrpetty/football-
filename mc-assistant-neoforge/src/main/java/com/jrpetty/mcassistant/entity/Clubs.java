@@ -510,13 +510,13 @@ public final class Clubs {
         if (all.isEmpty()) return;
         VillageFolkEntity leader = all.get(0);
         if (leader == f) {
-            if (f.getNavigation().isDone()) {
+            if (f.getNavigation().isDone() && f.tickCount % 20 == 0) {       // [line489] a spot there's no way to: asked for again in a second, not the next tick
                 int reach = Math.max(20, Villages.townReach(v.id()));
                 double a = Math.toRadians((level.getGameTime() / 200L) * 30 % 360);
                 BlockPos to = f.surfaceAt(v.centre().getX() + (int) (Math.sin(a) * reach), v.centre().getZ() + (int) (Math.cos(a) * reach));
                 if (to != null) f.walkTo(to, 0.6D);
             }
-        } else if (f.distanceToSqr(leader) > 9 && (f.getNavigation().isDone() || f.tickCount % 40 == 0)) {
+        } else if (f.distanceToSqr(leader) > 9 && (f.tickCount % 40 == 0 || f.getNavigation().isDone() && f.tickCount % 10 == 0)) {
             f.walkTo(leader.blockPosition(), 0.65D);
         }
         if (f.getRandom().nextInt(300) == 0) {

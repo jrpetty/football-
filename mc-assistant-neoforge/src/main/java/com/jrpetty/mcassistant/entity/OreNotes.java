@@ -25,7 +25,7 @@ import java.util.Set;
  * block of ground (a sixteen-block section) keeps how much ore has been taken from it and when it was last swept, so
  * the town knows a stretch is worked out (sweptOut) and when to move on.
  */
-public final class OreNotes extends SavedData {
+public final class OreNotes extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_ore_notes";
     /** The most notes a world keeps; the oldest let go first. */

@@ -68,7 +68,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * after a restart from where it was.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class TownPlain extends SavedData {
+public final class TownPlain extends com.jrpetty.mcassistant.SavedBook {
 
     private static final Logger LOG = LogUtils.getLogger();
     private static final String ID = "mc_assistant_town_plains";

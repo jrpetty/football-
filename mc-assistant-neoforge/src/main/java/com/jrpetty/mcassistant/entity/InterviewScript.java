@@ -239,8 +239,8 @@ final class InterviewScript {
         ItemStack taste = at == StationTask.COOK || own == StationTask.COOK ? taste(f) : ItemStack.EMPTY;
         int kills = f.deedCount(AssistantEntity.Deed.MOBS_KILLED);
         // [said488] One who has never done it is not asked for the best day it had at it.
-        out.add(Line.of(second, nod + (t != null && heldLv == 0 ? fresh(iv, r, "What are you good at, then?", "What have you done that you're proud of?", "What would you bring to it?",
-                "What do folk say of your work, where you are now?", "Then tell us something you do well.", "What ought we to know about you?")
+        out.add(Line.of(second, nod + (t != null && heldLv == 0 ? fresh(iv, r, "What are you good at, then?", "What would you say for yourself?", "What would you bring to it?",
+                "Make your case, then. Briefly.", "Then tell us something you do well.", "What ought we to know about you?")
             : fresh(iv, r, "What's the best thing you've done at it?", "Tell us about your best day's work.", "What would you show us, if you could?",
                 "Which day of it would you have again?", "What are you proudest of?", "What have you done that somebody else couldn't?")), face));
         if (piece != null) {
@@ -462,7 +462,7 @@ final class InterviewScript {
             if (at == StationTask.NONE) return fresh(iv, f.getRandom(), "Never, I'll own. But I'm willing, and I learn quickly.", "I haven't. I'd like to start.", "Not a day of it. Everybody starts somewhere.",
                 "Never. I'd do as I was told till I knew better.", "I've watched it done. I know that isn't the same.", "No years at all. Plenty to come, I hope.");
             return lv < 5 ? fresh(iv, f.getRandom(), "I've never done any " + post1 + ", I'll own. I've not long been at " + mine + " either, but I learn quickly.",
-                    "I haven't. I'm new at " + mine + " as it is, so I've nothing to unlearn.", "Not yet. And I'm no old hand at " + mine + ". I'd sooner tell you now.",
+                    "I haven't. I'm new at " + mine + " as it is, so I've nothing to unlearn.", "I haven't, yet. And I'm no old hand at " + mine + ". I'd sooner tell you now.",
                     "Never. I was only just getting the way of " + mine + ".", "No. I'd be a beginner twice over. I don't mind that.", "Not a day. But I turned up early, and I'd go on doing that.")
                 : fresh(iv, f.getRandom(), "I've never done any " + post1 + ", I'll own. But I'm " + hand(lv) + " at " + mine + ", and I learn quickly.",
                     "I haven't. I'm " + hand(lv) + " at " + mine + ", and that was new once.", "Not a day of it. Ask me about " + mine + ", though.",
@@ -960,6 +960,9 @@ final class InterviewScript {
         out.add(Line.of("chair", FolkTalk.pick(r, "Well?", "So. What did we make of them?", "Right. Quietly, now.")));
         String[] voices = { iv.master != null ? "master" : "chair", iv.councillor != null ? "council" : "chair" };
         int v = 0;
+        // [said489] The one they are coming round to is not written off a minute before they choose them.
+        Cand ahead = null;
+        for (Cand c : iv.cands) if (!c.absent && (ahead == null || c.paper + c.interview() > ahead.paper + ahead.interview())) ahead = c;
         for (Cand c : iv.cands) {
             String who = voices[v++ % 2];
             String line;
@@ -968,6 +971,7 @@ final class InterviewScript {
                 "I liked the nerve of %s. I'm not sure I'd pay for it.", "%s would learn. Whether we'd enjoy it is another matter.", "You can't teach what %s has. I'd want to try.").replace("%s", c.name);
             else if (c.boast < 0) line = fresh(iv, r, "%s — the best in three towns, we're told. We've seen the work.", "%s's work is sound. It isn't what %s says it is.", "If %s worked as well as %s talks, we'd be done.",
                 "%s was very sure. I wasn't.", "I'd take the work, and leave the talk. %s, I mean.", "%s ought to hear what the others say about it.").replace("%s", c.name);
+            else if (c == ahead && c.honesty < 0) line = "I don't like " + c.name + "'s answer about the past. I like the rest.";
             else if (c.honesty < 0) line = "I can't get past " + c.name + "'s answer about the past.";
             else if (c.evidence >= 4) line = c.name + "'s work spoke for itself: " + c.evidenceWords + ".";
             else if (c.refs >= 4) line = c.name + "'s referee carried weight with me.";
@@ -975,6 +979,8 @@ final class InterviewScript {
                 "%s would be all right once the door was shut.", "%s was better by the end. They often are.", "Give %s a chair and a quiet room, and I think you'd have something.").replace("%s", c.name);
             else if (c.answers >= 3) line = fresh(iv, r, "%s answered well. Clear, sensible.", "%s has thought about it. You can tell.", "No nonsense from %s. I liked that.", "%s said what I'd have said.",
                 "I'd trust %s with it tomorrow.", "%s knew what we were asking before we'd finished.").replace("%s", c.name);
+            else if (c == ahead && c.answers < 0) line = fresh(iv, r, "%s stumbled, and got up again.", "%s didn't shine. Who did, today?", "The answers weren't much. The rest of %s is sound.",
+                "%s knows the work better than the questions.", "I've heard better from %s than that. It's still who I'd ask.", "%s isn't a talker. We don't need a talker.").replace("%s", c.name);
             else if (c.answers < 0) line = fresh(iv, r, "%s struggled. Not ready, I'd say.", "%s hadn't thought it through.", "I wanted %s to do better than that.", "%s means well. That's as far as I'd go.",
                 "%s might do, in a year.", "We lost %s at the second question.").replace("%s", c.name);
             else line = fresh(iv, r, "%s was steady enough.", "Nothing wrong with %s.", "%s would do.", "I've no complaint of %s.", "%s wouldn't let us down. I don't say more than that.", "%s was all right. I keep forgetting %s, is the trouble.").replace("%s", c.name);

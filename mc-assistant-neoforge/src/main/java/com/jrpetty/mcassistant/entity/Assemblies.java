@@ -616,7 +616,7 @@ public final class Assemblies {
         // it was sent there again at every look for as long as the gathering lasted.
         Integer last = a.pathAt.get(me);
         if (d > 0.9 && !(d <= 2.0 && last != null && f.getNavigation().isDone())) {
-            if (last == null || f.tickCount - last > 40 || f.getNavigation().isDone()) {
+            if (last == null || f.tickCount - last > 40 || f.getNavigation().isDone() && f.tickCount - last > 10) {     // [line489]
                 f.walkTo(spot, a.kind == Kind.MORNING ? 0.95D : 0.8D);
                 a.pathAt.put(me, f.tickCount);
             }

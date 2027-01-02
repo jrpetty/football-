@@ -48,7 +48,7 @@ import java.util.UUID;
  * year after, the same cup has the new champions' name put on it. A town with no hall, or not the gold, keeps
  * its champions waiting for their cup and puts it up when it can.
  */
-public final class League extends SavedData {
+public final class League extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_sport";
     public static final int WIN = 3, DRAW = 1;

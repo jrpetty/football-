@@ -76,7 +76,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * its card and talk, the board, the gazette, the crier, the books and the commands.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Crime extends SavedData {
+public final class Crime extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_crime";
     /** The round of the towns: every five seconds. */

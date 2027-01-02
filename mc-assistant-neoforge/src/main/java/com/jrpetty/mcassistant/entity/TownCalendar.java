@@ -39,7 +39,7 @@ import java.util.UUID;
  * so its friends do not give twice; and the last Founding Day each town kept.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class TownCalendar extends SavedData {
+public final class TownCalendar extends com.jrpetty.mcassistant.SavedBook {
 
     /** The town's year, in days: four weeks. */
     public static final int YEAR_DAYS = 28;

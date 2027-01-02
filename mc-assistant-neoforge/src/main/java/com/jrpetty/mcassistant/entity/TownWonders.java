@@ -99,7 +99,7 @@ import java.util.function.Predicate;
  * top, a rising one its last courses, and half its fund goes on the peace.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class TownWonders extends SavedData {
+public final class TownWonders extends com.jrpetty.mcassistant.SavedBook {
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
     private static final String ID = "mc_assistant_town_wonders";

@@ -13,7 +13,7 @@ import javax.annotation.Nullable;
  * the server's memory only: whatever a town had made before the world was closed was never counted, its output for the day came out
  * short, and its trade credit and its prices with it; and yesterday's goods, item by item, were blank till the next morning.
  */
-public final class EconomyBooks extends SavedData {
+public final class EconomyBooks extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_day_books";
 

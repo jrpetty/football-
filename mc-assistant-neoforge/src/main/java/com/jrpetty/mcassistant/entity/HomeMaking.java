@@ -400,6 +400,7 @@ public final class HomeMaking {
         JOBS.clear();
         NEXT_LOOK.clear();
         TICKED.clear();
+        ROUND.clear();
         INSTANT = false;
     }
 
@@ -2049,19 +2050,49 @@ public final class HomeMaking {
 
     /** The town's round (HomeLife.tick): every household's plan made and kept true, a home at a time. */
     static void tick(ServerLevel level, Villages.Village v) {
+        if (ROUND.containsKey(v.id())) return;                // the last round is not over: the homes at its end come first (goOn)
         long now = level.getGameTime();
         Long last = TICKED.get(v.id());
         if (last != null && now - last < 600L && now >= last) return;
         TICKED.put(v.id(), now);
-        for (Homes.Home h : List.copyOf(Homes.homes(v.id()).values())) {
-            if (h.members.isEmpty() || Homes.seat(h) || !Arrived.at(level, h.anchor) || Ledger.raising(v.id(), h.anchor)) continue;
-            if (OwnHomes.isOwn(h) || PlayerFamily.familyHome(v.id(), h)) continue;   // [home95] a player furnishes their own house
-            if (Homes.loadedMembers(v.id(), h).isEmpty()) continue;
-            Plan p = planFor(level, v, h);
-            if (now - p.looked > 1200L) {
-                p.looked = now;
-                refresh(level, v, h, p);
-            }
+        java.util.ArrayDeque<Homes.Home> round = new java.util.ArrayDeque<>(Homes.homes(v.id()).values());
+        if (round.size() <= AT_ONCE) {
+            for (Homes.Home h : round) look(level, v, h, now);
+            return;
+        }
+        ROUND.put(v.id(), round);
+        goOn(level, v);
+    }
+
+    /** [homes489] A town with more homes than this has them looked at a few at a visit: a hundred homes' plans in one tick were a tenth of a second. */
+    private static final int AT_ONCE = 24;
+    /** ...for so long at a visit (at least one). */
+    private static final long A_VISIT = 4_000_000L;
+    /** The homes of this round still to look at. */
+    private static final Map<UUID, java.util.ArrayDeque<Homes.Home>> ROUND = new ConcurrentHashMap<>();
+
+    /** The next few homes of the round (Grow.tick, each visit). */
+    static void goOn(ServerLevel level, Villages.Village v) {
+        java.util.ArrayDeque<Homes.Home> round = ROUND.get(v.id());
+        if (round == null) return;
+        long began = System.nanoTime(), now = level.getGameTime();
+        while (!round.isEmpty()) {
+            Homes.Home h = round.poll();
+            if (Homes.homes(v.id()).containsValue(h)) look(level, v, h, now);       // (one given up since the round began is not)
+            if (System.nanoTime() - began > A_VISIT) break;
+        }
+        if (round.isEmpty()) ROUND.remove(v.id());
+    }
+
+    /** One household's plan made and kept true. */
+    private static void look(ServerLevel level, Villages.Village v, Homes.Home h, long now) {
+        if (h.members.isEmpty() || Homes.seat(h) || !Arrived.at(level, h.anchor) || Ledger.raising(v.id(), h.anchor)) return;
+        if (OwnHomes.isOwn(h) || PlayerFamily.familyHome(v.id(), h)) return;   // [home95] a player furnishes their own house
+        if (Homes.loadedMembers(v.id(), h).isEmpty()) return;
+        Plan p = planFor(level, v, h);
+        if (now - p.looked > 1200L) {
+            p.looked = now;
+            refresh(level, v, h, p);
         }
     }
 

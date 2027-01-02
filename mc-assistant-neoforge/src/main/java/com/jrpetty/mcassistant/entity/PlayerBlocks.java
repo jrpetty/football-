@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.level.BlockEvent;
  * town's fills it in.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class PlayerBlocks extends SavedData {
+public final class PlayerBlocks extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_player_blocks";
     /** How far from a town's heart a player's blocks are written down. */

@@ -345,7 +345,7 @@ public final class Accounts {
 
     // ------------------------------------------------------------------ the books, kept with the world
 
-    static final class Books extends SavedData {
+    static final class Books extends com.jrpetty.mcassistant.SavedBook {
         CompoundTag root = new CompoundTag();
 
         static Books load(CompoundTag tag, HolderLookup.Provider p) {

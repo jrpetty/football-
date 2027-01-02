@@ -26,7 +26,7 @@ import java.util.UUID;
  * <p>Nothing here is the thing itself: the diamond is in its frame, the volume on its shelf. This is
  * the curator's catalogue of them (entity/Museum, entity/Archive).
  */
-public final class MuseumRecords extends SavedData {
+public final class MuseumRecords extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_museum";
     /** The finds kept of each kind: the first few, so the first is never lost. */

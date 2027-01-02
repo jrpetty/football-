@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p><b>Skills.</b> Each folk's hand at each game, from playing it (SportSkills, kept here): its touch, its eye for a pass,
  * its shooting, its saves, its swing grow with every match and round.
  */
-public final class SportTeams extends SavedData {
+public final class SportTeams extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_teams";
 

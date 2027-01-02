@@ -82,7 +82,7 @@ import java.util.function.Predicate;
  * <p>The public face for the other helpers' work: {@link #known(UUID, String)}, {@link #researching(UUID)} and
  * {@link #knownIds(UUID)}.
  */
-public final class Inventions extends SavedData {
+public final class Inventions extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_inventions";
 

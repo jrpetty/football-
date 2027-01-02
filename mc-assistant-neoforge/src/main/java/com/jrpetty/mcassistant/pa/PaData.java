@@ -24,7 +24,7 @@ import java.util.UUID;
  * the conversation, and a copy of the assistant itself while it is out of the world (its owner logged out, or it is
  * crossing to another dimension, or it is waiting to come back).
  */
-public final class PaData extends SavedData {
+public final class PaData extends com.jrpetty.mcassistant.SavedBook {
 
     public static final String ID = "mc_assistant_assistants";
 

@@ -58,7 +58,7 @@ import java.util.UUID;
  * </ul>
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class PlayerFarms extends SavedData {
+public final class PlayerFarms extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_wpb_farms";
     static final int FEE = 10, MOST_FIELD = 48, ROUND_MOST = 24;

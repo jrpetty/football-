@@ -177,6 +177,20 @@ public final class WorkStock {
         long now = level.getGameTime();
         if (now - LOOKED.getOrDefault(v.id(), -100000L) < EVERY && now >= LOOKED.getOrDefault(v.id(), 0L)) return;
         LOOKED.put(v.id(), now);
+        // [stock489] The stores counted once a round for each thing kept: every farmer's chest in a town of a hundred farms asked for the same count again,
+        // through every chest of the stores, a twentieth of a second each minute.
+        held = new java.util.IdentityHashMap<>();
+        try {
+            round(level, v);
+        } finally {
+            held = null;
+        }
+    }
+
+    /** What the stores hold of each thing, this round (the server's thread alone). */
+    @Nullable private static java.util.IdentityHashMap<Making, Integer> held;
+
+    private static void round(ServerLevel level, Villages.Village v) {
         java.util.EnumSet<StationTask> seen = java.util.EnumSet.noneOf(StationTask.class);
         for (AssistantEntity a : Villages.folkOf(v.id())) {
             if (!(a instanceof VillageFolkEntity f) || f.isBaby() || !MAKINGS.containsKey(f.stationTask()) || !seen.add(f.stationTask())) continue;
@@ -218,7 +232,7 @@ public final class WorkStock {
             if (have + coming >= k.keep() * LOW) continue;
             // A move within the town, not a sale: never more than half of what the stores hold of it, so the larder's wheat
             // and the builders' sticks are not all carried off to one workshop.
-            int spare = Market.stock(level, v.id(), k.is()) / 2;
+            int spare = (held == null ? Market.stock(level, v.id(), k.is()) : held.computeIfAbsent(k, x -> Market.stock(level, v.id(), x.is()))) / 2;
             int n = Math.min(k.keep() - have - coming, spare);
             // [health] And not a courier's walk out to a far plot and back for a seed or two: a lot worth the walk (a quarter
             // of what the chest keeps), else it waits till the stores have more. Three seeds, then one, then one again, kept

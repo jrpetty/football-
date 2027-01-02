@@ -56,7 +56,7 @@ import java.util.UUID;
  * Only the level it chose, the soil and how far it had got are kept; the ground itself is
  * read afresh from the world.
  */
-public final class Founding extends SavedData {
+public final class Founding extends com.jrpetty.mcassistant.SavedBook {
 
     private static final Logger LOG = LogUtils.getLogger();
     private static final String ID = "mc_assistant_foundings";

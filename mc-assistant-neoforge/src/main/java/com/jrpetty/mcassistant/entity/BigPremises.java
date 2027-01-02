@@ -269,7 +269,7 @@ public final class BigPremises {
         final Map<String, Rec> biz = new LinkedHashMap<>();
     }
 
-    static final class Data extends SavedData {
+    static final class Data extends com.jrpetty.mcassistant.SavedBook {
         final Map<UUID, Town> towns = new HashMap<>();
 
         static Data load(CompoundTag tag, HolderLookup.Provider p) {

@@ -23,7 +23,7 @@ import java.util.Set;
  * box, with the day it was last watered. The blocks keep it up to date themselves as they are set and taken down
  * (PitPropBlock, WindowBoxBlock), whoever set them.
  */
-public final class WorkSites extends SavedData {
+public final class WorkSites extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_work_sites";
 

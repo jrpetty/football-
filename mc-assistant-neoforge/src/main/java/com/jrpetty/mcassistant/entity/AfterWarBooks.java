@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
  * hand, the hunters' last ride). Ruins by the dead town's id; outlaws by town, then by player. The prisoners are their
  * captors' own business and are kept in the captor's Ledger notes (Prisoners), so they go with the town that holds them.
  */
-public final class AfterWarBooks extends SavedData {
+public final class AfterWarBooks extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_after_war";
 

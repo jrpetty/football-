@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * a miner on its way up mends whatever step is missing all the same (MineGoal.mend); and a folk lost
  * underground with no way it can walk takes the nearest stairs up, or cuts its own (MineGoal, "out").
  */
-public final class MineStairs extends SavedData {
+public final class MineStairs extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_mine_stairs";
     /** Steps a staircase keeps, head first (a mine to the bottom of the world spirals a long way). */

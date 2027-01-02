@@ -130,7 +130,7 @@ public final class Businesses {
         long closed = -1;
     }
 
-    static final class Store extends SavedData {
+    static final class Store extends com.jrpetty.mcassistant.SavedBook {
         final Map<UUID, Town> towns = new HashMap<>();
 
         static Store load(CompoundTag tag, HolderLookup.Provider p) {

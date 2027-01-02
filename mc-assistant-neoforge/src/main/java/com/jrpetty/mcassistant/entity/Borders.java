@@ -71,7 +71,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * (WarRoom) draws the lands in each town's colour. The Lands page of the town's books, the chronicle and the board.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Borders extends SavedData {
+public final class Borders extends com.jrpetty.mcassistant.SavedBook {
 
     private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
     private static final String ID = "mc_assistant_borders";

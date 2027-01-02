@@ -114,6 +114,8 @@ public final class Grow {
         laps.lap("terraces");
         Tents.goOn(level, v);                                        // [slope422] a hand out at the tents: on to the next
         laps.lap("tents");
+        HomeMaking.goOn(level, v);                                   // [homes489] the homes' plans, a few at a visit
+        laps.lap("homes' plans");
         if (now - LAST.getOrDefault(id, -100000L) >= 100L && now - BEDDED.getOrDefault(id, -100000L) < 400L) {
             furnish(level, v);                                       // [beds431] its hand in a house of bare bedsteads: on to the next bed
             laps.lap("the next bed");

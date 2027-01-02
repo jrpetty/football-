@@ -49,7 +49,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * its card and talk, the board, the gazette, the crier, the town's books (the Watch page) and the commands.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Police extends SavedData {
+public final class Police extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_police";
     /** The bank holding this much at night has a guard at its door. */

@@ -89,7 +89,7 @@ import java.util.function.Predicate;
  * it, out of the town's stores (owed until the stores can run to it). Everything is kept with the world.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class PlayerTrades extends SavedData {
+public final class PlayerTrades extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_player_trades";
 

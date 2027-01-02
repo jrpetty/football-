@@ -67,7 +67,7 @@ import java.util.UUID;
  * the board, the town's books, the crier and the gazette, a folk's card and its talk.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Disasters extends SavedData {
+public final class Disasters extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_disasters";
 

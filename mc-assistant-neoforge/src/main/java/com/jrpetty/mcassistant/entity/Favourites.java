@@ -50,7 +50,7 @@ import java.util.function.Consumer;
  * Nothing here runs unless somebody follows somebody.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Favourites extends SavedData {
+public final class Favourites extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_favourites";
     /** The most folk one player may follow, days kept day by day, weekly snapshots kept beyond, and events kept. */

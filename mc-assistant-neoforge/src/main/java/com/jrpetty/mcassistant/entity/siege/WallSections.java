@@ -55,7 +55,7 @@ import java.util.function.Consumer;
  * across their screen, and the battle (SiegeApi.onBreach) sends its assault through the gap. Whatever came down is
  * written down as it stood (WarDamage) for the town's mason to rebuild after the peace, course by course (WallMasons).
  */
-public final class WallSections extends SavedData {
+public final class WallSections extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_wall_sections";
     /** A stretch of wall: this many blocks along it. */

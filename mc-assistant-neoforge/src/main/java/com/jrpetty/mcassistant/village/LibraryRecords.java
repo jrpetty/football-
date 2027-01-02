@@ -26,7 +26,7 @@ import java.util.UUID;
  * <p>Nothing here is the book itself: the book is on its shelf, open on the lectern, or in a player's pack.
  * This is the librarian's catalogue of them (entity/Library).
  */
-public final class LibraryRecords extends SavedData {
+public final class LibraryRecords extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_library";
     /** The most books a town's catalogue keeps (the oldest old editions go first). */

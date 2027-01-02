@@ -509,6 +509,7 @@ public final class McAssistantMod {
         NeoForge.EVENT_BUS.register(FavouriteCommands.class);         // [ui] /village favourite
         NeoForge.EVENT_BUS.register(AnimCommands.class);              // [anim] /village anim
         NeoForge.EVENT_BUS.register(SessionReset.class);
+        NeoForge.EVENT_BUS.register(SavedBook.Bell.class);                    // [save489] the towns' books written by a hand of their own
         NeoForge.EVENT_BUS.register(ChunkLoad.class);
         NeoForge.EVENT_BUS.register(com.jrpetty.mcassistant.entity.TownLod.class);     // [scale] towns' level of detail
         NeoForge.EVENT_BUS.register(StallWatch.class);

@@ -1312,7 +1312,7 @@ public final class Dining {
     // ------------------------------------------------------------------ saved with the world
 
     /** The orders, the wash and the cut portions, saved with the overworld (loaded at the first pass after a start). */
-    static final class Saved extends SavedData {
+    static final class Saved extends com.jrpetty.mcassistant.SavedBook {
         CompoundTag data = new CompoundTag();
 
         @Override

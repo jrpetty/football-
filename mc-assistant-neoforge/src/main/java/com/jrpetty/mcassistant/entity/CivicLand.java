@@ -38,7 +38,7 @@ import java.util.UUID;
  * what it means to; this batch's own tests turn it on (liveForTests).
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class CivicLand extends SavedData {
+public final class CivicLand extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_realm";
     /** The round of the towns: every five seconds, a beat after the town's affairs (Civics) so the two never share a tick. */

@@ -53,7 +53,7 @@ import java.util.UUID;
  * </ul>
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class BusinessOffers extends SavedData {
+public final class BusinessOffers extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_wpb_offers";
     @Nullable private static BusinessOffers loose;

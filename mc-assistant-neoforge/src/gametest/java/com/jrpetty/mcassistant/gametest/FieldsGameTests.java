@@ -525,7 +525,9 @@ public class FieldsGameTests {
             FieldTools.roundForTests(level, farmer);
             helper.assertTrue(!carried(farmer, FieldItems.COPPER_SICKLE.get()).isEmpty(), "the farmer took the sickle");
             noSeed(farmer);
-            BlockPos c = farmer.blockPosition().offset(0, 0, 3);
+            // [test489] On a lot, off the street fourteen out (no crop is reaped there), and in a plot of its own (now and then it had marked one out elsewhere).
+            BlockPos c = heart.offset(22, 0, 22);
+            farmer.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(c, 4, 4), "Field");
             List<BlockPos> ripe = field(level, c, 1, 7, CropBlock.MAX_AGE);
             int wheat0 = farmer.countMatching(s -> s.is(Items.WHEAT));
             level.destroyBlock(c, false);                                    // the one FarmGoal cut (doHarvest)

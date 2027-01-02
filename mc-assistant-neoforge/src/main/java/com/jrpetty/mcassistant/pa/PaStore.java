@@ -24,7 +24,7 @@ import java.util.UUID;
  * each container, so it never takes from another player's chest. Its own saved data, keyed by owner, apart from the
  * assistant's record and from the village folk.
  */
-public final class PaStore extends SavedData {
+public final class PaStore extends com.jrpetty.mcassistant.SavedBook {
 
     public static final String ID = "mc_assistant_pa_storage";
     /** The most containers remembered per player (the oldest unused go first). */

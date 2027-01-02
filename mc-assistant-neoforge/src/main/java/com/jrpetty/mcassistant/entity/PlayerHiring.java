@@ -28,7 +28,7 @@ import java.util.UUID;
  * payroll as the folk (WorkLife.payFrom), commission on the same provenance rules, reviewed by the same boss rules, the
  * owner named as the boss. The employer can warn a player hand, or let them go with a reason.
  */
-public final class PlayerHiring extends SavedData {
+public final class PlayerHiring extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_wpb_hiring";
     @Nullable private static PlayerHiring loose;

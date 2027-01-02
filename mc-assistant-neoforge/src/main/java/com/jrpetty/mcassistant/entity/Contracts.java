@@ -42,7 +42,7 @@ import java.util.UUID;
  * and in their planners.
  */
 @EventBusSubscriber(modid = McAssistantMod.MODID)
-public final class Contracts extends SavedData {
+public final class Contracts extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_wpb_contracts";
     @Nullable private static Contracts loose;

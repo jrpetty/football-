@@ -52,7 +52,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * it, and nothing comes down that would leave its folk stranded on a ledge with no way off: a way down it cannot
  * safely take (a drop of more than three, water or lava under it) is kept, and booked as a kept route (MineStairs).
  */
-public final class Footholds extends SavedData {
+public final class Footholds extends com.jrpetty.mcassistant.SavedBook {
 
     private static final String ID = "mc_assistant_footholds";
 
