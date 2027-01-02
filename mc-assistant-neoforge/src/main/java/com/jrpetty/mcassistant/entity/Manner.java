@@ -127,7 +127,7 @@ public final class Manner {
         long now = f.level().getGameTime();
         long[] had = WEALTHY.get(f.getUUID());
         if (had != null && now >= had[0] && now - had[0] < 200L) return had[1] != 0;
-        boolean on = Wealth.tier(f) == Wealth.Tier.WEALTHY;
+        boolean on = Wealth.tierLately(f) == Wealth.Tier.WEALTHY;             // [lag478] (the sheet its spirits and its clothes go by)
         WEALTHY.put(f.getUUID(), new long[]{ now, on ? 1 : 0 });
         return on;
     }

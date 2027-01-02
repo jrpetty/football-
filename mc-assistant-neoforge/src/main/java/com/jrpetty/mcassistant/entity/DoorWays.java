@@ -92,13 +92,17 @@ public final class DoorWays {
      * for a hand to come to it.
      */
     public static int mend(ServerLevel level, Villages.Village v, Door d, int budget) {
+        return mend(level, v, d, budget, "streets");
+    }
+
+    private static int mend(ServerLevel level, Villages.Village v, Door d, int budget, String works) {
         int done = 0;
-        int baled = bale(level, v, d);                                    // [doors474] a field's water on the doorstep, before anything
+        int baled = bale(level, v, d, works);                                    // [doors474] a field's water on the doorstep, before anything
         if (baled != 0) return baled;
         for (int i = 0; i < budget; i++) {
             Fix fix = next(level, d);
             if (fix == null || fix.pos() == null) return done > 0 ? 1 : 0;
-            if (!TownJobs.atWork(level, v, "streets", fix.pos(), "clearing the way to a door")) return done > 0 ? 1 : -1;
+            if (!TownJobs.atWork(level, v, works, fix.pos(), "clearing the way to a door")) return done > 0 ? 1 : -1;
             if (fix.dig()) {
                 BlockState there = level.getBlockState(fix.pos());
                 for (ItemStack drop : Block.getDrops(there, level, fix.pos(), null)) TownWork.give(level, v, drop);
@@ -120,22 +124,112 @@ public final class DoorWays {
      * from wall to wall, and the way in counted as open, water being no wall. Only a hole by itself with ploughland by it: never a pond, a canal or
      * the sea at somebody's door, nor water a player put there. 1 if one was filled, 0 if there is none, -1 if it waits for a hand.
      */
-    static int bale(ServerLevel level, Villages.Village v, Door d) {
+    static int bale(ServerLevel level, Villages.Village v, Door d, String works) {
+        BlockPos q = holeAt(level, d);
+        if (q == null) return 0;
+        if (!TownJobs.atWork(level, v, works, q, "filling a water hole at a door")) return -1;
+        BlockState lay = takeFill(level, v, false);
+        if (lay == null) return 0;
+        level.setBlockAndUpdate(q, lay);
+        return 1;
+    }
+
+    /** [doors474] The first such hole at this door, the highest first; null with none. */
+    @Nullable
+    private static BlockPos holeAt(ServerLevel level, Door d) {
         Direction side = d.out().getClockWise();
         for (int k = 1; k <= 2; k++) {
             for (int a = -1; a <= 1; a++) {
                 for (int dy = 2; dy >= -1; dy--) {
                     BlockPos q = d.pos().relative(d.out(), k).relative(side, a).above(dy);
-                    if (!Arrived.at(level, q) || !hole(level, q)) continue;
-                    if (!TownJobs.atWork(level, v, "streets", q, "filling a water hole at a door")) return -1;
-                    BlockState lay = takeFill(level, v, false);
-                    if (lay == null) return 0;
-                    level.setBlockAndUpdate(q, lay);
-                    return 1;
+                    if (Arrived.at(level, q) && hole(level, q)) return q;
                 }
             }
         }
-        return 0;
+        for (int dy = 1; dy >= 0; dy--) {
+            BlockPos q = d.pos().relative(d.out()).above(dy), gap = Arrived.at(level, q) ? whereItRuns(level, q) : null;
+            if (gap != null) return gap;
+        }
+        return null;
+    }
+
+    /** [shut478] How many steps of a stream are followed up from a door. */
+    private static final int UP_IT = 14;
+
+    /**
+     * [shut478] Water running by here out of a field's hole further up, with a side of it gone: where it leaves the hole, to be stopped there, the field
+     * keeping its water. Null for a brook or a pond's. (An inn's door stood in a stream from a field's hole four blocks up the slope.)
+     */
+    @Nullable
+    private static BlockPos whereItRuns(ServerLevel level, BlockPos from) {
+        BlockPos q = from;
+        for (int i = 0; i < UP_IT; i++) {
+            net.minecraft.world.level.material.FluidState here = level.getFluidState(q);
+            if (!here.is(net.minecraft.tags.FluidTags.WATER) || here.isSource() || !level.getBlockState(q).is(Blocks.WATER)) return null;
+            BlockPos up = null;
+            int best = here.getAmount();
+            if (level.getFluidState(q.above()).is(net.minecraft.tags.FluidTags.WATER)) up = q.above();
+            else for (Direction n : Direction.Plane.HORIZONTAL) {
+                BlockPos p = q.relative(n);
+                net.minecraft.world.level.material.FluidState f = Arrived.at(level, p) ? level.getFluidState(p) : net.minecraft.world.level.material.Fluids.EMPTY.defaultFluidState();
+                if (!f.is(net.minecraft.tags.FluidTags.WATER) || f.getAmount() <= best && !f.isSource()) continue;
+                best = f.isSource() ? 9 : f.getAmount();
+                up = p;
+            }
+            if (up == null) return null;
+            if (level.getFluidState(up).isSource()) return hole(level, up) ? q : null;
+            q = up;
+        }
+        return null;
+    }
+
+    /** [shut478] The works of the hand that sees to the doors nobody can get in at. */
+    private static final String SHUT = "shut doors";
+    /** [shut478] Buildings looked at a visit for a door that is shut, and how long a hand is waited for at one of them, in ticks. */
+    private static final int A_ROUND = 24;
+    private static final long WAITED_FOR = 1800L;
+    private static final Map<UUID, Integer> ROUND_AT = new ConcurrentHashMap<>();
+    private static final Map<UUID, java.util.ArrayDeque<Door>> TO_OPEN = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> ASKED_SINCE = new ConcurrentHashMap<>();
+
+    /**
+     * [shut478] The doors nobody can get in at, or with a field's water at them, on a round of their own and with a hand of their own. (They were come
+     * to one by one with every other door's path and lamp: a town of three hundred doors had not got to its inn in days, the floor of it under water,
+     * nor to a cafe with an old bit of street in front of its door and a house with a tree grown across.)
+     */
+    static void openUp(ServerLevel level, Villages.Village v, long now) {
+        java.util.ArrayDeque<Door> todo = TO_OPEN.computeIfAbsent(v.id(), k -> new java.util.ArrayDeque<>());
+        if (todo.isEmpty()) {
+            List<Ledger.Building> all = Ledger.buildings(v.id());
+            if (all.isEmpty()) return;
+            int at = ROUND_AT.getOrDefault(v.id(), 0);
+            for (int i = 0; i < Math.min(A_ROUND, all.size()); i++) {
+                Ledger.Building b = all.get(Math.floorMod(at++, all.size()));
+                if (!Arrived.at(level, b.anchor()) || Ledger.raising(v.id(), b.anchor())) continue;
+                for (Door d : doorsOf(level, b)) {
+                    Fix fix = holeAt(level, d) != null ? BLOCKED : next(level, d);
+                    if (fix != null && (fix.pos() != null || holeAt(level, d) != null)) todo.add(d);
+                }
+            }
+            ROUND_AT.put(v.id(), at);
+            ASKED_SINCE.remove(v.id());
+        }
+        Door d = todo.peek();
+        if (d == null) return;
+        int did = mend(level, v, d, BUDGET, SHUT);
+        long since = ASKED_SINCE.computeIfAbsent(v.id(), k -> now);
+        if (did > 0) ASKED_SINCE.put(v.id(), now);
+        if (did == 0 || did < 0 && now - since > WAITED_FOR) {                    // open, or nobody gets to it: the next
+            todo.poll();
+            ASKED_SINCE.remove(v.id());
+        }
+    }
+
+    /** [shut478] Tests: so many visits of it, begun afresh. */
+    public static void openUpForTests(ServerLevel level, Villages.Village v, int visits) {
+        TO_OPEN.remove(v.id());
+        ROUND_AT.remove(v.id());
+        for (int i = 0; i < visits; i++) openUp(level, v, level.getGameTime() + i);
     }
 
     /** A field's hole: one source of still water, no other beside it, ploughland within two of it. */

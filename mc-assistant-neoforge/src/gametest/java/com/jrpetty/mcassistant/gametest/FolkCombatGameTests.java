@@ -442,4 +442,46 @@ public class FolkCombatGameTests {
             helper.succeed();
         });
     }
+
+    // ------------------------------------------------------------------ fc10
+
+    /** [raid478] An enemy nobody can get to, up on a pillar: a way to it is asked for now and then, not every tick; and once it is down it is fought. */
+    @GameTest(template = EMPTY, timeoutTicks = 1200, batch = "fc10_out_of_reach")
+    public static void fc10_out_of_reach(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x = 1834400;
+        Villages.Village v = town(level, x, 4);
+        helper.assertTrue(v != null, "a town");
+        AtomicReference<VillageFolkEntity> g = new AtomicReference<>();
+        AtomicReference<Mob> z = new AtomicReference<>();
+        long[] at = { 0, 0 };
+        BlockPos foot = ground(level, x + 30, 12);
+        helper.runAtTickTime(20, () -> {
+            for (int y = 0; y < 7; y++) level.setBlock(foot.above(y), net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), 2 | 16);
+            VillageFolkEntity f = guard(level, folk(v.id()).get(0), ground(level, x + 20, 12), new ItemStack(Items.IRON_SWORD), false, 2);
+            g.set(f);
+            Mob m = mob(level, EntityType.HUSK, foot.above(7), false, 20);
+            z.set(m);
+            f.setTarget(m);
+            at[0] = com.jrpetty.mcassistant.entity.goal.FolkFightGoal.askedForTests();
+        });
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (g.get() == null) return;
+            if (t < 420) { if (g.get().getTarget() != z.get()) g.get().setTarget(z.get()); return; }
+            if (t == 420) {
+                at[1] = com.jrpetty.mcassistant.entity.goal.FolkFightGoal.askedForTests() - at[0];
+                Kit.log("fc10 ways asked for in 400 ticks: " + at[1] + ", the guard at " + g.get().blockPosition().subtract(foot).toShortString() + " from its foot");
+                helper.assertTrue(at[1] >= 1 && at[1] <= 30, "a way asked for now and then: " + at[1]);
+                BlockPos down = foot.offset(3, 0, 0);
+                z.get().teleportTo(down.getX() + 0.5, down.getY(), down.getZ() + 0.5);
+            }
+            if (t > 420 && z.get().isAlive() && g.get().getTarget() != z.get()) g.get().setTarget(z.get());
+            if (t > 420 && !z.get().isAlive()) {
+                Kit.log("fc10 down and dealt with " + (t - 420) + " ticks after");
+                helper.succeed();
+            }
+        });
+    }
 }

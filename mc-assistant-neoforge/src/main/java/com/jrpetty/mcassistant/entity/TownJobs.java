@@ -573,6 +573,25 @@ public final class TownJobs {
 
     /** [lake476] Is this spot in deep water, or on the top of it? */
     private static boolean inALake(ServerLevel level, BlockPos at) {
+        BlockPos beside = waterRound(level, at.below());                                                 // [foot478] a tower's own stone, the water round it
+        if (beside != null && deep(level, beside.above())) return true;
+        return deep(level, at);
+    }
+
+    /** [foot478] How far through its own stone the water round a tower's foot is looked for. */
+    private static final int TOWER = 3;
+
+    /** [foot478] The nearest water beside this block, through up to so much of a tower's stone; null on dry land. */
+    @Nullable
+    static BlockPos waterRound(ServerLevel level, BlockPos at) {
+        for (int i = 1; i <= TOWER; i++) for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos q = at.relative(d, i);
+            if (Arrived.at(level, q) && !level.getFluidState(q).isEmpty()) return q;
+        }
+        return null;
+    }
+
+    private static boolean deep(ServerLevel level, BlockPos at) {
         BlockPos.MutableBlockPos p = at.mutable();
         if (level.getFluidState(p).isEmpty()) p.move(net.minecraft.core.Direction.DOWN);
         return !level.getFluidState(p).isEmpty() && !level.getFluidState(p.move(net.minecraft.core.Direction.DOWN)).isEmpty();

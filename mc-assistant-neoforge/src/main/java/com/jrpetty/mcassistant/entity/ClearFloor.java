@@ -74,6 +74,7 @@ public final class ClearFloor {
             break;
         }
         roundOfCrates(level, v, now);
+        DoorWays.openUp(level, v, now);                                              // [shut478]
     }
 
     /** [crate460] Buildings looked through for a crate at a time, until one has one. */
@@ -94,7 +95,7 @@ public final class ClearFloor {
             Homes.Home h = Homes.homes(v.id()).get(k);
             if (h != null && h.tenure == Homes.Tenure.PLAYER || Tenancy.held(b.anchor())) continue;     // a player's own four walls
             long since = CRATES_SINCE.computeIfAbsent(k, q -> now);
-            boolean more = crates(level, v, b) || twice(level, v, b);
+            boolean more = crates(level, v, b) || twice(level, v, b) || h != null && bedByTheDoor(level, v, h, b);   // [shut478] (the homes' own round is days long in a city)
             if (more && now - since <= LONG) return;                                                     // one here, and a hand on its way to it
             // [doors474] No hand came for it: the others have their turn, and it is asked for again the same day, not two days on. (A granary stood with
             // carrots on its floor for a week: its one turn always fell when the town's hands were all out.)
@@ -147,12 +148,13 @@ public final class ClearFloor {
         int base = b.anchor().getY();
         String key = "twice." + b.anchor().asLong();
         boolean known = Ledger.note(v.id(), key) != null;
-        Set<Long> drawn = new HashSet<>();
+        Set<Long> drawn = new HashSet<>(), pool = new HashSet<>();
         List<BlockPos> floor = new ArrayList<>();
         BlockPos door = null;
         for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan(Rebuilding.drawing(v.id(), b), b.anchor(), b.facing(), 13)) {
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CLEAR) continue;
             drawn.add(p.pos().asLong());
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.WATER) pool.add(p.pos().asLong());
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.DOOR && (door == null || p.pos().getY() < door.getY())) door = p.pos();
             if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BLOCK && p.pos().getY() == base - 1) floor.add(p.pos().above());
         }
@@ -170,7 +172,12 @@ public final class ClearFloor {
             }
             for (int dy = 0; dy <= 2; dy++) {
                 BlockPos q = c.above(dy);
-                if (drawn.contains(q.asLong())) continue;
+                if (drawn.contains(q.asLong())) {
+                    // [wet478] The field's water where a cask or a table should stand: baled out too, and the cask has its place back. (An inn's whole
+                    // floor was under water for weeks, from one such.)
+                    if (!pool.contains(q.asLong()) && level.getBlockState(q).is(Blocks.WATER) && soil(level, q)) soil.add(q);
+                    continue;
+                }
                 if (left(level, q)) out.add(q);
                 if (soil(level, q) || home && oldPost(level, q)) soil.add(q);
             }

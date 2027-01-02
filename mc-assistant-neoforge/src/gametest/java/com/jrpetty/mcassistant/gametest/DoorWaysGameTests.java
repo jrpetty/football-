@@ -113,6 +113,85 @@ public class DoorWaysGameTests {
         helper.succeed();
     }
 
+    /** [wet478] A field's water hole on the doorstep of one house among several: filled on the doors' own round, and a pond at another's left. */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "dw01c_a_hole_at_the_door")
+    public static void dw01c_a_hole_at_the_door(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 556000, z = 60000;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos chest = heart.offset(3, 0, -3);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, chest);
+        ((Container) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIRT, 32));
+        int g = heart.getY();
+        BlockPos[] doors = new BlockPos[3];
+        for (int i = 0; i < 3; i++) {
+            BlockPos at = heart.offset(-22 + 22 * i, 0, 14);
+            doors[i] = house(level, at, g);
+            Ledger.built(v.id(), "house", at.atY(g), Direction.SOUTH);
+        }
+        BlockPos hole = doors[2].south(1).below(), pond = doors[1].south(2).below();
+        level.setBlock(hole, Blocks.WATER.defaultBlockState(), 2 | 16);
+        level.setBlock(hole.south(), Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+        for (int dx = 0; dx < 3; dx++) level.setBlock(pond.offset(dx, 0, 0), Blocks.WATER.defaultBlockState(), 2 | 16);
+        // And an old bit of street stood three high before the first one's door.
+        for (int dy = 0; dy < 3; dy++) level.setBlock(doors[0].south(2).above(dy), (dy == 2 ? Blocks.DIRT_PATH : Blocks.DIRT).defaultBlockState(), 2 | 16);
+        for (int dx = -1; dx <= 1; dx += 2) for (int dy = 0; dy < 3; dy++) level.setBlock(doors[0].south(1).east(dx).above(dy), Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16);
+        DoorWays.Door shut = DoorWays.doorsOf(level, new Ledger.Building("house", heart.offset(-22, 0, 14).atY(g), Direction.SOUTH)).get(0);
+        boolean before = DoorWays.walkable(level, shut);
+        DoorWays.openUpForTests(level, v, 12);
+        helper.assertTrue(!before && DoorWays.walkable(level, shut), "the way in cut through it: open before " + before + ", after " + DoorWays.walkable(level, shut));
+        Kit.log("dw01c the hole: " + level.getBlockState(hole) + ", the pond " + level.getBlockState(pond));
+        helper.assertTrue(level.getBlockState(hole).is(Blocks.DIRT), "the hole at the door filled");
+        helper.assertTrue(level.getBlockState(pond).is(Blocks.WATER), "the pond left");
+        helper.succeed();
+    }
+
+    /** [shut478] Water running down a slope to a door out of a field's hole with a side gone: stopped where it leaves the hole, the field keeping its water. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "dw01d_a_stream_at_the_door")
+    public static void dw01d_a_stream_at_the_door(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 564000, z = 60000;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos chest = heart.offset(3, 0, -3);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, chest);
+        ((Container) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIRT, 32));
+        int g = heart.getY();
+        BlockPos at = heart.offset(0, 0, 14), door = house(level, at, g);
+        Ledger.built(v.id(), "house", at.atY(g), Direction.SOUTH);
+        // A field one block up from the third step out, its water five steps from the door, nothing on the near side of it.
+        for (int dx = -3; dx <= 3; dx++) for (int k = 3; k <= 8; k++) level.setBlock(door.south(k).east(dx), (k > 4 ? Blocks.FARMLAND : Blocks.DIRT).defaultBlockState(), 2 | 16);
+        BlockPos well = door.south(5), gap = door.south(4);
+        level.setBlock(gap, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(door.south(3), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(well, Blocks.WATER.defaultBlockState(), 3);
+        helper.runAtTickTime(80, () -> {
+            boolean wet = !level.getFluidState(door.south(1)).isEmpty();
+            DoorWays.openUpForTests(level, v, 6);
+            Kit.log("dw01d the stream at the door before: " + wet + "; the gap now " + level.getBlockState(gap) + ", the field's water " + level.getBlockState(well));
+            helper.assertTrue(wet, "it ran to the door");
+            helper.assertTrue(level.getBlockState(gap).is(Blocks.DIRT), "stopped where it left the hole");
+            helper.assertTrue(level.getFluidState(well).isSource(), "the field's water left it");
+        });
+        helper.runAtTickTime(260, () -> {
+            helper.assertTrue(level.getFluidState(door.south(1)).isEmpty(), "dry at the door");
+            helper.succeed();
+        });
+    }
+
     /**
      * [doors474] A house set down inside a hill, a level porch dug out before its door with a bank three high all round it: steps are cut up out of
      * it. One with a yard walled in by its builder is left as it is.

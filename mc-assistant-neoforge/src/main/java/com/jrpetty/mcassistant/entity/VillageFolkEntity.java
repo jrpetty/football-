@@ -8221,8 +8221,9 @@ public class VillageFolkEntity extends AssistantEntity {
      *  bringing along to its new plot. Never an old chest to clear away, nor one of the stores. */
     static java.util.Set<Long> chestsInUse(UUID village) {
         java.util.Set<Long> out = new java.util.HashSet<>();
-        for (AssistantEntity a : Villages.folkOf(village)) {
-            if (!(a instanceof VillageFolkEntity f)) continue;
+        if (village == null) return out;
+        for (AssistantEntity a : AssistantEntity.allFor(village)) {             // [lag478] (gone through once, not listed first)
+            if (!(a instanceof VillageFolkEntity f) || !f.isAlive()) continue;
             if (f.productionChest != null) out.add(f.productionChest.asLong());
             if (f.oldProductionChest != null) out.add(f.oldProductionChest.asLong());
         }

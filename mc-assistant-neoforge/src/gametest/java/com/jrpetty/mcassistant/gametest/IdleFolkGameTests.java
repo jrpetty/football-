@@ -1819,6 +1819,15 @@ public class IdleFolkGameTests {
         for (BlockPos q : BlockPos.betweenClosed(on.offset(-5, 0, -5), on.offset(5, 5, 5))) was.put(q.immutable(), level.getBlockState(q));
         for (int i = 0; i < 5; i++) level.setBlock(free.get(i), net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(), 2 | 16);
         level.setBlock(free.get(free.size() - 1), net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2 | 16);
+        // [wet478] And more of it where a cask of the tavern's own should stand.
+        BlockPos cask = null;
+        for (BlockPos q : BlockPos.betweenClosed(on.offset(-4, 0, -4), on.offset(4, 0, 4))) {
+            if (cask == null && level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.BARREL) && level.getBlockState(q.above()).isAir()) cask = q.immutable();
+        }
+        helper.assertTrue(cask != null, "a cask in the tavern");
+        was.remove(cask);
+        level.setBlock(cask, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2 | 16);
+        final BlockPos stood = cask;
         int rounds = 0;
         while (rounds < 6 && com.jrpetty.mcassistant.entity.ClearFloor.twiceForTests(level, v, b)) rounds++;
         final int went = rounds;
@@ -1829,6 +1838,7 @@ public class IdleFolkGameTests {
                 if (!now.is(e.getValue().getBlock())) off.add(e.getKey().toShortString() + " " + now.getBlock().getDescriptionId());
             }
             Kit.log("[VT] if52 as built, anything to dig: " + clean + "; then " + went + " more visits; not as it was: " + off);
+            helper.assertTrue(level.getFluidState(stood).isEmpty(), "no water where the cask stood: " + level.getBlockState(stood));
             helper.assertTrue(!clean, "nothing to dig in a sound one");
             helper.assertTrue(off.isEmpty(), "the field out of it and nothing else touched: " + off);
             helper.succeed();

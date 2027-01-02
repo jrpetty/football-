@@ -2,6 +2,7 @@ package com.jrpetty.mcassistant.entity.goal;
 
 import com.jrpetty.mcassistant.entity.AssistantEntity;
 import com.jrpetty.mcassistant.entity.FolkCombat;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -18,6 +19,13 @@ public class FolkFightGoal extends Goal {
 
     private final AssistantEntity a;
     private int pathAt, flipAt, jumpedAt = -100;
+    /** [raid478] How many times running there was no way to it from where this one stands; where it stood then, and where the other did. */
+    private int barred;
+    private BlockPos stood = BlockPos.ZERO, wentFor = BlockPos.ZERO;
+    private static long asked;
+
+    /** Tests: how many ways to an enemy have been looked for so far. */
+    public static long askedForTests() { return asked; }
 
     public FolkFightGoal(AssistantEntity a) {
         this.a = a;
@@ -44,6 +52,24 @@ public class FolkFightGoal extends Goal {
     @Override
     public boolean requiresUpdateEveryTick() {
         return true;
+    }
+
+    /**
+     * [raid478] A step nearer to it, the way looked for again every so often: more seldom from far off, and seldomer each time there is none and neither
+     * of them has moved. (A way was looked for afresh every tick by whoever had none, to a bandit up on a wall or over the water: on a raid's night a
+     * quarter of all a town of three hundred's time went on that.)
+     */
+    private void close(LivingEntity t, double d2) {
+        asked++;
+        BlockPos here = a.blockPosition(), there = t.blockPosition();
+        boolean went = a.getNavigation().moveTo(t, d2 > 16 ? 1.25 : 1.1);
+        net.minecraft.world.level.pathfinder.Path way = a.getNavigation().getPath();
+        a.setSprinting(d2 > 12 && d2 < 64);
+        boolean gets = went && way != null && way.canReach();
+        barred = gets || !here.closerThan(stood, 1.5) || !there.closerThan(wentFor, 2.5) ? 0 : Math.min(barred + 1, 4);
+        stood = here;
+        wentFor = there;
+        pathAt = a.tickCount + (barred > 0 ? 10 << barred : d2 > 256 ? 20 : d2 > 64 ? 12 : 8);
     }
 
     @Override
@@ -78,11 +104,7 @@ public class FolkFightGoal extends Goal {
                 FolkCombat.strike(a, t);
                 return;
             }
-            if (a.tickCount >= pathAt || a.getNavigation().isDone()) {
-                a.getNavigation().moveTo(t, d2 > 16 ? 1.25 : 1.1);
-                a.setSprinting(d2 > 12 && d2 < 64);
-                pathAt = a.tickCount + 8;
-            }
+            if (a.tickCount >= pathAt || barred == 0 && a.getNavigation().isDone() && a.tickCount >= pathAt - 5) close(t, d2);
             return;
         }
         // Recharging: at arm's length, circling, never stood face to face trading blows.

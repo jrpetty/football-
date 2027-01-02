@@ -1465,6 +1465,14 @@ public class DefenceGameTests {
         }
         com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false);
         BlockPos pier = heart.offset(28 + 17, 0, 0);
+        // [foot478] A pier half up already: the foot of it is its own stone, three under, and its hand is called to the top of the water all the same.
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -3; dy <= 1; dy++) {
+            level.setBlock(pier.offset(dx, dy, dz), Blocks.DEEPSLATE_TILES.defaultBlockState(), 2 | 16);
+        }
+        BlockPos called = com.jrpetty.mcassistant.entity.CastleWall.overTheWaterForTests(level, pier.below(2));
+        helper.assertTrue(called.equals(pier), "called to the top of the water: " + called + " for " + pier);
+        BlockPos dry = heart.offset(6, -1, 0);
+        helper.assertTrue(com.jrpetty.mcassistant.entity.CastleWall.overTheWaterForTests(level, dry).equals(dry), "on dry land, to the spot itself");
         helper.onEachTick(() -> {
             long t = helper.getTick();
             if (t % 20 != 0 || t < 20) return;

@@ -803,9 +803,19 @@ public final class Identity extends SavedData {
     static VillageFolkEntity leader(UUID village) {
         UUID id = Villages.elder(village);
         if (id == null) return null;
-        for (AssistantEntity a : Villages.folkOf(village)) if (a instanceof VillageFolkEntity f && f.getUUID().equals(id)) return f;
+        // [lag478] The one found last time, while it is still the one: asked for every wage reckoned, and the whole town gone through for it each time.
+        java.lang.ref.WeakReference<VillageFolkEntity> was = LED_BY.get(village);
+        VillageFolkEntity had = was == null ? null : was.get();
+        if (had != null && had.getUUID().equals(id) && had.isAlive() && !had.isRemoved() && village.equals(had.ownerId())) return had;
+        for (AssistantEntity a : Villages.folkOf(village)) {
+            if (!(a instanceof VillageFolkEntity f) || !f.getUUID().equals(id)) continue;
+            LED_BY.put(village, new java.lang.ref.WeakReference<>(f));
+            return f;
+        }
         return null;
     }
+
+    private static final Map<UUID, java.lang.ref.WeakReference<VillageFolkEntity>> LED_BY = new java.util.concurrent.ConcurrentHashMap<>();
 
     // ------------------------------------------------------------------ tests
 

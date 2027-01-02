@@ -2488,9 +2488,19 @@ public final class CastleWall {
     /** [wall456] Where a hand is called to for a footing under water: the top of the water over it. */
     private static BlockPos overTheWater(ServerLevel level, BlockPos p) {
         BlockPos.MutableBlockPos at = p.mutable();
+        // [foot478] And for the foot of a tower that stands in the lake already, whose own block is its stone: the top of the water round it. (Hands were
+        // called to the lake's bed for it, twenty-five under the gatehouse's roof, and went up and down its stair all day.)
+        if (level.getFluidState(at).isEmpty()) {
+            BlockPos wet = TownJobs.waterRound(level, p);
+            if (wet == null) return p;
+            at.set(wet);
+        }
         for (int i = 0; i < 24 && !level.getFluidState(at).isEmpty(); i++) at.move(Direction.UP);
-        return at.immutable();
+        return new BlockPos(p.getX(), at.getY(), p.getZ());
     }
+
+    /** Tests: where a hand is called to for this spot of the wall. */
+    public static BlockPos overTheWaterForTests(ServerLevel level, BlockPos p) { return overTheWater(level, p); }
 
     /**
      * [wall456] What is not there yet goes up before what is there is refaced in the age's own stone, here and all round: a town whose stores had

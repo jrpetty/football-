@@ -907,11 +907,8 @@ public final class Villages {
     /** Everyone alive who belongs to this settlement. */
     public static List<AssistantEntity> folkOf(@Nullable UUID villageId) {
         if (villageId == null) return List.of();
-        List<AssistantEntity> out = new ArrayList<>();
-        for (AssistantEntity a : AssistantEntity.allFor(villageId)) {
-            if (a.isAlive()) out.add(a);
-        }
-        return out;
+        List<AssistantEntity> out = AssistantEntity.allFor(villageId);          // [lag478] (the living only, and a list of the asker's own already)
+        return out.isEmpty() ? new ArrayList<>() : out;
     }
 
     /** The beds this settlement's folk call their own (the heads). */
