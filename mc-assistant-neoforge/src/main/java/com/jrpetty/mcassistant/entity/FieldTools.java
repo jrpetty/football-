@@ -1355,6 +1355,7 @@ public final class FieldTools {
         BlockPos spot = (BlockPos) first[0];
         String where = (String) first[1];
         if (Market.stock(level, v.id(), s -> s.is(barrel)) > 0) {
+            if (!TownWork.would(level, v, s -> s.is(barrel), 1)) return;            // [hearth493] (not today: a town in debt, and nobody walks out for it)
             if (!TownJobs.atWork(level, v, WORKS, spot, "setting a rain barrel " + where)) return;
             if (!Crafts.take(level, v, s -> s.is(barrel), 1)) return;
             level.setBlockAndUpdate(spot, FieldItems.RAIN_BARREL.get().defaultBlockState());

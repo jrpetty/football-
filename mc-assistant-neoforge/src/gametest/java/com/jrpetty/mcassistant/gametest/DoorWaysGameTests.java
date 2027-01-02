@@ -447,6 +447,63 @@ public class DoorWaysGameTests {
         helper.succeed();
     }
 
+    /**
+     * [doors493] A shop whose roof comes out over its doorstep, with a strip of wheat two wide and three down between its door and the ground beyond: built up
+     * across, in front of the door only.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "dw01h_shop_over_the_wheat")
+    public static void dw01h_shop_over_the_wheat(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        int x = 592000, z = 60000;
+        Kit.hold(level, x, z, 48);
+        Kit.prepare(level, x, z, 48);
+        BlockPos heart = Kit.surface(level, x, z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos chest = heart.offset(3, 0, -3);
+        level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3);
+        ZoneChests.mark(level, chest);
+        ((Container) level.getBlockEntity(chest)).setItem(0, new ItemStack(Items.DIRT, 64));
+        ((Container) level.getBlockEntity(chest)).setItem(1, new ItemStack(Items.COBBLESTONE, 64));
+        int g = heart.getY();
+        DoorWays.resetForTests();
+        BlockPos on = heart.offset(-22, 0, 20);
+        for (int dx = -12; dx <= 12; dx++) for (int dz = -12; dz <= 16; dz++) for (int h = 0; h < 4; h++)
+            level.setBlock(on.offset(dx, h, dz), Blocks.DIRT.defaultBlockState(), 2);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "shop", on.atY(g + 4), Direction.SOUTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(v.id(), "shop", on.atY(g + 4), Direction.SOUTH);
+        com.jrpetty.mcassistant.entity.TownBlocks.invalidate(v.id());
+        DoorWays.Door door = null;
+        for (DoorWays.Door d : DoorWays.doorsOf(level, new Ledger.Building("shop", on.atY(g + 4), Direction.SOUTH))) if (d.pos().getY() == g + 4 && door == null) door = d;
+        helper.assertTrue(door != null, "the shop's door");
+        Direction side = door.out().getClockWise();
+        java.util.List<BlockPos> strip = new java.util.ArrayList<>();
+        for (int k = 1; k <= 2; k++) for (int c = -6; c <= 6; c++) {
+            BlockPos p = door.pos().relative(door.out(), k).relative(side, c);
+            for (int dy = -3; dy <= 0; dy++) level.setBlock(p.above(dy), Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setBlock(p.below(4), (k == 1 ? Blocks.FARMLAND : Blocks.DIRT_PATH).defaultBlockState(), 2 | 16);
+            if (k == 1) { level.setBlock(p.below(3), Blocks.WHEAT.defaultBlockState(), 2 | 16); strip.add(p.below(4)); }
+        }
+        int over = under(level, door.pos(), door.out());
+        boolean before = DoorWays.walkable(level, door);
+        for (int n = 0; n < 8; n++) DoorWays.mend(level, v, door, 8);
+        boolean after = DoorWays.walkable(level, door);
+        int left = 0;
+        for (BlockPos p : strip) if (level.getBlockState(p).is(Blocks.FARMLAND)) left++;        // (the wheat itself goes, set down all at once in the dark)
+        for (int k = 0; k <= 4; k++) {
+            StringBuilder col = new StringBuilder();
+            for (int dy = -5; dy <= 3; dy++) col.append(' ').append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(door.pos().relative(door.out(), k).above(dy)).getBlock()).getPath());
+            Kit.log("dw01h out " + k + ":" + col);
+        }
+        Kit.log("dw01h the shop's door, " + over + " out from under its roof, open before " + before + ", after " + after + "; " + left + " of " + strip.size() + " of the strip left; next " + DoorWays.next(level, door));
+        helper.assertTrue(!before && after, "the door shut, then open");
+        helper.assertTrue(left >= strip.size() - 2, "the rest of the strip left: " + left);
+        helper.succeed();
+    }
+
     /** How many steps this way from a door until the sky is overhead. */
     private static int under(ServerLevel level, BlockPos door, Direction d) {
         for (int k = 1; k <= 12; k++) {

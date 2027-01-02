@@ -78,8 +78,11 @@ public final class SquareBridges {
         long day = level.getDayTime() / 24000L;
         Long last = LOOKED.put(id, day);
         if (last != null && last == day) return 0;
-        List<BlockPos> wet = leaks(level, v);
-        if (wet.isEmpty()) wet = sheet(level, v, false);
+        // [theirs493] Never in a town taken over from the game's own villagers: the water on that square is their well's and their fountain's, on no drawing of
+        // the town's, and was bailed out the first morning.
+        boolean theirs = CivicSites.takenOver(id);
+        List<BlockPos> wet = theirs ? new ArrayList<>() : leaks(level, v);
+        if (wet.isEmpty() && !theirs) wet = sheet(level, v, false);
         if (wet.isEmpty()) BAILED.remove(id);
         else if (BAILED.getOrDefault(id, 0) < BAILS) LEAKS.put(id, wet);      // (water that keeps coming in from elsewhere is not theirs to bail for ever)
         int n = 0;
@@ -181,7 +184,7 @@ public final class SquareBridges {
     /** The square bailed out by a hand, if there is water on it to bail. True while there is. */
     static boolean bail(ServerLevel level, Villages.Village v) {
         List<BlockPos> wet = LEAKS.get(v.id());
-        if (wet == null) return false;
+        if (wet == null || CivicSites.takenOver(v.id())) return false;
         BlockPos at = StuckSpots.nearestStreet(level, v, wet.get(0));
         if (!TownJobs.atWork(level, v, CityCrossings.WORKS, at == null ? wet.get(0) : at, "bailing the water off the square")) return true;
         LEAKS.remove(v.id());

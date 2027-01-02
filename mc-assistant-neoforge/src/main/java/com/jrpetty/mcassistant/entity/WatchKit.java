@@ -812,6 +812,56 @@ public final class WatchKit {
         return back.size();
     }
 
+    /**
+     * [worn493] Does its work take it where armour is worn: the watch, the cave team, the Nether runners and the hunters, the militia while it is called up, and
+     * whoever a player has hired to come along.
+     */
+    static boolean goesArmed(VillageFolkEntity f) {
+        return switch (f.stationTask()) {
+            case GUARD, CAVE, NETHER, HUNT -> true;
+            default -> f.isHired() || f.ownerId() == null || Militia.calledUp(f);
+        };
+    }
+
+    /**
+     * [worn493] May this folk put on armour out of its pack or a chest? Everybody put on whatever they carried: a courier with a breastplate for the
+     * stores wore it there and back and home to bed, and so did the cook and the shopkeeper it was handed to. Of ninety-two iron breastplates in three
+     * towns nineteen were on a guard, and the smiths beat the next out of the iron the lamps and the picks were waiting on. Its own (bought, or a present)
+     * it wears as it likes.
+     */
+    static boolean mayWear(VillageFolkEntity f, ItemStack s) {
+        return goesArmed(f) || Homes.ownedBy(s, f);
+    }
+
+    /** [worn493] A piece of the town's armour on somebody who has no call for it: taken off and put in with what it has for the stores, a piece at a time. */
+    static void notItsToWear(VillageFolkEntity f) {
+        if (goesArmed(f) || f.isSleeping() || f.isShowcase()) return;
+        for (Kind k : SUIT) {
+            ItemStack s = f.getItemBySlot(k.slot);
+            if (!(s.getItem() instanceof ArmorItem) || Homes.isKeepsake(s) || Arms.lent(s) || !issued(s) && !forArms(s)) continue;
+            if (!f.insertItem(s.copy()).isEmpty()) return;             // (a full pack: once it has put some of it away)
+            f.setItemSlot(k.slot, ItemStack.EMPTY);
+            f.brain("took off the " + name(s) + ": that is for the watch, and goes to the stores");
+            return;
+        }
+    }
+
+    /** Armour of the metals the watch is kitted in, and no mayor's chain nor anything else with a name of its own. */
+    private static boolean forArms(ItemStack s) {
+        if (s.has(DataComponents.CUSTOM_NAME)) return false;
+        for (Kind k : SUIT) for (Metal m : Metal.values()) if (m != Metal.LEATHER && s.is(piece(k, m))) return true;
+        return false;
+    }
+
+    public static boolean mayWearForTests(VillageFolkEntity f, ItemStack s) {
+        return mayWear(f, s);
+    }
+
+    /** Tests: the same, now. */
+    public static void notItsToWearForTests(VillageFolkEntity f) {
+        notItsToWear(f);
+    }
+
     /** Every guard of the town fitted out now (the shop's round, and /village watch now): pieces given. */
     public static int fitAll(ServerLevel level, Villages.Village v) {
         int n = 0;

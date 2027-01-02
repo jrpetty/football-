@@ -1430,6 +1430,7 @@ public final class FolkTalk {
             said = pick(r, "Oh. Er — thank you, I suppose.", "A " + what + ". Well. That's… something.");
         }
         ItemStack one = held.split(1);
+        if (one.getItem() instanceof net.minecraft.world.item.ArmorItem) Homes.keepsake(one, f, Homes.Source.GIFT);   // [worn493] its own to wear
         String forHome = HomeMaking.gifted(f, one, you);      // [home-making] a piece for its home, to be set out there
         if (forHome != null) said = forHome;
         KeptGifts.received(f, one, you, day);                 // [batchG] a precious gift is its own, to keep on show at home

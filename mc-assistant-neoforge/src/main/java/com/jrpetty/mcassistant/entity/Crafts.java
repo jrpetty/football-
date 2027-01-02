@@ -614,16 +614,25 @@ public final class Crafts {
         return anvilWaits(level, f);
     }
 
+    /** [lamp493] Bars in the stores before lanterns are made for the lamp places that do with a torch for now. */
+    private static final int LAMPS_PLENTY = 96;
+
+    /** [lamp493] The lamp places that stand dark, and with iron in hand those that have only a torch near them. */
+    private static int lampsWanted(ServerLevel level, Villages.Village v) {
+        int dark = Restore.darkPlaces(v.id()), lit = Restore.torchlitPlaces(v.id());
+        return lit > 0 && stock(level, v, s -> s.is(Items.IRON_INGOT)) >= LAMPS_PLENTY ? dark + lit : dark;
+    }
+
     /** Fewer lanterns in the stores than the buildings are dark for (up to four times what is kept), and torches to make them of? */
     private static boolean lampsShort(ServerLevel level, Villages.Village v) {
-        int dark = Restore.darkPlaces(v.id());
+        int dark = lampsWanted(level, v);
         return dark > 4 && stock(level, v, s -> s.is(Items.LANTERN)) < Math.min(4 * LANTERNS_KEPT, dark) && stock(level, v, s -> s.is(Items.TORCH)) >= 1;
     }
 
     /** [lamps484] Lanterns for the buildings that are dark without them, whatever else the iron is being put by for: it is less than a bar a lamp. */
     @Nullable
     private static String lampTurn(ServerLevel level, Villages.Village v) {
-        int dark = Restore.darkPlaces(v.id()), made = 0;
+        int dark = lampsWanted(level, v), made = 0;
         if (dark <= 4) return null;
         int keep = Math.min(4 * LANTERNS_KEPT, dark);
         while (made < LAMPS_A_TURN && stock(level, v, s -> s.is(Items.LANTERN)) < keep && lantern(level, v, LAMP_IRON)) made++;

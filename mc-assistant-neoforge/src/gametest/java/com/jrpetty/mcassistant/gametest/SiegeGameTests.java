@@ -1138,6 +1138,33 @@ public class SiegeGameTests {
         });
     }
 
+    /** [blocked493] A mangonel whose first hand is walled in four blocks behind it: the other two load it all the same, the arm latched by one who can get there. */
+    @GameTest(template = EMPTY, timeoutTicks = 1400, batch = "sg97_a_hand_shut_off")
+    public static void sg97_a_hand_shut_off(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level);
+        int x0 = X + 46000;
+        arena(level, x0, 40, 16);
+        Villages.Village v = town(level, x0 - 300, Z, 7);
+        helper.assertTrue(v != null, "a town");
+        List<VillageFolkEntity> folk = grownFolk(v.id());
+        helper.assertTrue(folk.size() >= 3, "three grown folk: " + folk.size());
+        SiegeEngineEntity m = SiegeApi.place(level, SiegeApi.Engine.MANGONEL, new Vec3(x0 + 0.5, Y, Z + 0.5), -90, v.id(), null);
+        SiegeApi.stock(m, SiegeApi.Ammo.STONE, 3);
+        BlockPos cell = new BlockPos(x0 - 5, Y, Z);
+        for (Direction d : Direction.Plane.HORIZONTAL) for (int h = 0; h < 3; h++) level.setBlock(cell.relative(d).above(h), Blocks.OBSIDIAN.defaultBlockState(), 3);
+        setDown(folk.get(0), x0 - 4.5, Y, Z + 0.5);
+        setDown(folk.get(1), x0 - 1.5, Y, Z + 2.5);
+        setDown(folk.get(2), x0 - 1.5, Y, Z - 1.5);
+        SiegeApi.crew(m, folk.subList(0, 3));
+        long t0 = level.getGameTime();
+        helper.succeedWhen(() -> {
+            if (helper.getTick() % 200 == 0) Kit.log("sg97 @" + helper.getTick() + " " + m.state() + " " + m.step() + " " + SiegeApi.status(m) + " first hand at " + folk.get(0).blockPosition().toShortString());
+            helper.assertTrue(m.state() == SiegeEngineEntity.State.READY, "not loaded: " + m.step() + " " + m.stepProgress());
+            Kit.log("sg97 loaded in " + (level.getGameTime() - t0) + " ticks with its first hand shut off at " + folk.get(0).blockPosition().toShortString());
+        });
+    }
+
     /**
      * A cannon served by stand-in hands to the ramming, then left (its hands gone): half-loaded, it stays where it was
      * (and says so). Written out and read back as a restart would, it is at the same step, as far through it, with its

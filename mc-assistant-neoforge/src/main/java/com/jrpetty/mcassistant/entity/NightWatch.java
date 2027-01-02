@@ -282,7 +282,7 @@ public final class NightWatch {
     /** A lantern in its hand for the night (Beats.lantern), from the stores; a torch out of them if there is no lantern. */
     static void lit(ServerLevel level, Villages.Village v, VillageFolkEntity g) {
         if (NightLight.isLight(g.getItemBySlot(EquipmentSlot.OFFHAND))) return;
-        if (g.countCarried(NightLight::isLight) == 0 && Market.stock(level, v.id(), s -> s.is(Items.LANTERN)) == 0) {
+        if (g.countCarried(NightLight::isLight) == 0 && Beats.lanternsFree(level, v) == 0) {
             ItemStack torch = Crafts.takeOne(level, v, s -> s.is(Items.TORCH));
             if (!torch.isEmpty()) {
                 ItemStack left = g.insertItem(torch);

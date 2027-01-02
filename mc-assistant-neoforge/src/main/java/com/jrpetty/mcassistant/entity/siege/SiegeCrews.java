@@ -42,6 +42,8 @@ public final class SiegeCrews {
         boolean carrying;
         /** [loading] What it is at in the drill: the step itself, getting the next ready, or standing by. */
         Role role = Role.STANDBY;
+        /** [blocked493] Since when it has been on its way to its place, 0 once there. */
+        long since;
 
         Post(UUID engine, int slot) {
             this.engine = engine;
@@ -290,6 +292,24 @@ public final class SiegeCrews {
         return true;
     }
 
+    /** [blocked493] From so far off its place a hand can still do its part, if it can get no nearer. */
+    private static final double REACH = 2.0;
+
+    /** [blocked493] A hand that cannot get to its place goes to the end of the crew, and those who can move up. False if nobody behind it is at a post. */
+    private static boolean handsOn(SiegeEngineEntity e, UUID who, Post p) {
+        if (p.role == Role.STANDBY) return false;
+        boolean free = false;
+        for (UUID u : e.crew) {
+            Post o = POSTS.get(u);
+            if (o != null && o.there && o.slot > p.slot) free = true;
+        }
+        if (!free || !e.crew.remove(who)) return false;
+        e.crew.add(who);
+        int i = 0;
+        for (UUID u : e.crew) if (POSTS.get(u) instanceof Post o) o.slot = i++;
+        return true;
+    }
+
     static void step(VillageFolkEntity f, SiegeEngineEntity e, Post p, ServerLevel level) {
         long now = level.getGameTime();
         // [hurt] Whoever strikes the engine is driven off by its crew: what they carried put down, at him with their own.
@@ -311,8 +331,16 @@ public final class SiegeCrews {
         Vec3 at = spotAt(e, role(e, p));                                     // [loading] where its part in the drill is done
         // A ram's crew walks with it: its posts move as it is pushed.
         double dx = at.x - f.getX(), dz = at.z - f.getZ(), d2 = dx * dx + dz * dz;
-        boolean close = d2 <= (e.kind() == Engine.RAM ? 4.0 : 1.0);
-        if (d2 > 1.0) {
+        boolean ram = e.kind() == Engine.RAM, close = d2 <= (ram ? 4.0 : 1.0);
+        // [blocked493] Something in its way a step from its place (another hand, a crate, the engine's own timbers): near enough to reach, it works from
+        // where it is; further, its part goes to a hand who is there. It pushed at it for ever, and the whole engine waited: a garrison's mangonel stood
+        // a war out with its skein twisted and nobody to latch the arm, three hands beside it.
+        if (close) p.since = 0;
+        else if (p.since == 0) p.since = now;
+        boolean stays = !ram && !close && d2 <= REACH * REACH && now - p.since > 60;
+        if (stays) close = true;
+        else if (!close && d2 < 64 && now - p.since > 100 && handsOn(e, f.getUUID(), p)) p.since = now;
+        if (d2 > 1.0 && !stays) {
             if (d2 < 6.0) {
                 f.getNavigation().stop();
                 f.getMoveControl().setWantedPosition(at.x, e.getY(), at.z, e.kind() == Engine.RAM ? 0.7 : 0.9);

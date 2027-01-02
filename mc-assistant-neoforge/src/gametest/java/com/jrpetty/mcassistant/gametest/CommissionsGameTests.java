@@ -583,28 +583,29 @@ public class CommissionsGameTests {
         Town t = town(helper, level, x, 6);
         UUID id = t.id();
         Ledger.addCoins(id, 2000);
+        Kit.Expect ok = new Kit.Expect();
+        int[] most = { 0 }, looked = { 0 };
+        // (Every step is set down before the test begins: put in while the game goes through its list of them, two dozen at once brought the test server down.)
         helper.runAtTickTime(5, () -> {
-            Kit.Expect ok = new Kit.Expect();
             int placed = 0;
             for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[]{ Items.ARROW, Items.BOW, Items.CROSSBOW, Items.SHIELD, Items.IRON_SWORD, Items.LEATHER_BOOTS }) {
                 if (Commissions.orderForWar(level, id, it, 1, false).ok()) placed++;
             }
             ok.that(placed >= 4, "orders placed: " + placed);
             Commissions.askForTests(0L);
-            int[] most = { 0 }, looked = { 0 };
-            for (int k = 0; k < 24; k++) helper.runAfterDelay(2 + k * 10, () -> {
-                Commissions.tick(level, t.v());
-                most[0] = Math.max(most[0], Commissions.asksForTests());
-                looked[0] = Math.max(looked[0], Commissions.noneHadForTests(id));
-            });
-            helper.runAfterDelay(245, () -> {
-                Commissions.askForTests(-1L);
-                Kit.log("[VT] cm11: " + looked[0] + " things looked for, " + most[0] + " at the most in a round");
-                ok.that(most[0] == 1, "one at a time: " + most[0]);
-                ok.that(looked[0] >= 3, "and the rest soon after, in less than one round: " + looked[0]);
-                if (!ok.clean()) helper.fail(ok.summary());
-                helper.succeed();
-            });
+        });
+        for (int k = 0; k < 24; k++) helper.runAtTickTime(7 + k * 10, () -> {
+            Commissions.tick(level, t.v());
+            most[0] = Math.max(most[0], Commissions.asksForTests());
+            looked[0] = Math.max(looked[0], Commissions.noneHadForTests(id));
+        });
+        helper.runAtTickTime(250, () -> {
+            Commissions.askForTests(-1L);
+            Kit.log("[VT] cm11: " + looked[0] + " things looked for, " + most[0] + " at the most in a round");
+            ok.that(most[0] == 1, "one at a time: " + most[0]);
+            ok.that(looked[0] >= 3, "and the rest soon after, in less than one round: " + looked[0]);
+            if (!ok.clean()) helper.fail(ok.summary());
+            helper.succeed();
         });
     }
 

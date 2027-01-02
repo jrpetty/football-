@@ -336,10 +336,28 @@ public final class TownLife {
             if (!free && Crafts.stock(level, v, s -> s.is(Items.CAMPFIRE)) == 0
                 && (Crafts.stock(level, v, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL)) < 1
                     || Crafts.stock(level, v, s -> s.is(net.minecraft.tags.ItemTags.LOGS)) < 3)) return;
+            if (!free && !fireToBeHad(level, v)) return;
             if (!free && !TownJobs.atWork(level, v, "hearths", b.anchor(), "laying a hearth fire")) return;
-            if (!free && !campfire(level, v)) return;
+            if (!free && !TownJobs.asSmall(() -> campfire(level, v))) return;
             level.setBlock(fire, Blocks.CAMPFIRE.defaultBlockState(), 3);
         }
+    }
+
+    private static final Map<UUID, long[]> FIRE_TO_BE_HAD = new java.util.concurrent.ConcurrentHashMap<>();     // when asked, 1 if so
+
+    /**
+     * [hearth493] Would the stores let it go? Three logs and a coal lay there, and a town in debt had them refused it once its hand stood at the
+     * chimney: a walk right across town and back, a dozen times a week, for no fire. Out of the small works' purse now, and asked first.
+     */
+    private static boolean fireToBeHad(ServerLevel level, Villages.Village v) {
+        long now = level.getGameTime();
+        long[] was = FIRE_TO_BE_HAD.get(v.id());
+        if (was != null && now >= was[0] && now - was[0] < 200) return was[1] != 0;
+        boolean has = TownWork.would(level, v, s -> s.is(Items.CAMPFIRE), 1)
+            || TownWork.would(level, v, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL), 1)
+                && TownWork.would(level, v, s -> s.is(net.minecraft.tags.ItemTags.LOGS), 3);
+        FIRE_TO_BE_HAD.put(v.id(), new long[]{ now, has ? 1 : 0 });
+        return has;
     }
 
     /**

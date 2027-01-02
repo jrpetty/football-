@@ -590,6 +590,7 @@ public class VillageFolkEntity extends AssistantEntity {
         super.aiStep();
         if (level().isClientSide) return;
         if (tickCount % 20 == 5) markTheWay();                 // [fire468]
+        if (!level().isClientSide && (tickCount + getId()) % 600 == 0) WatchKit.notItsToWear(this);   // [worn493]
         if (tickCount % 1200 == 611) Enterprise.idleHandLog(this);   // [biz30d] the log: a firm's hand kept off its bench
         FolkAction.tick(this);                                 // [anim] what its body is doing, for the client
         if (showcase) return;
@@ -5837,6 +5838,12 @@ public class VillageFolkEntity extends AssistantEntity {
             case GUARD -> "_sword";
             default -> null;
         };
+    }
+
+    /** [worn493] What it carries for somebody else is not its to put on (WatchKit.mayWear). */
+    @Override
+    public boolean mayWear(net.minecraft.world.item.ItemStack s) {
+        return WatchKit.mayWear(this, s);
     }
 
     /** The village gave it its tools: it works with the smith's iron (and the village's one

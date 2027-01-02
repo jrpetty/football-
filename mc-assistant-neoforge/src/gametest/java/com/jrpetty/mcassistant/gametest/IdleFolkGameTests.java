@@ -2371,6 +2371,22 @@ public class IdleFolkGameTests {
         helper.assertTrue(none == 0 && free, "no lamps wanted, none made, and nothing keeps the smith: " + none);
         helper.assertTrue(by.get(0) == 4 && by.get(1) < 8 && by.get(2) >= 8, "four lanterns in every other turn: " + by);
         helper.assertTrue(waits && kept.equals("the anvil first"), "the smith left at the anvil while they wait: " + kept);
+        // [lamp493] None dark, but twenty places that do with a torch: made for with iron in hand, and not with the last few bars.
+        com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 0);
+        com.jrpetty.mcassistant.entity.Restore.torchlitForTests(id, 20);
+        com.jrpetty.mcassistant.entity.Crafts.resetForTests();
+        int before = lamps.getAsInt();
+        com.jrpetty.mcassistant.entity.Crafts.now(f, level, v);
+        int poor = lamps.getAsInt() - before;
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64));
+        Villages.forgetStock();
+        com.jrpetty.mcassistant.entity.Crafts.resetForTests();
+        com.jrpetty.mcassistant.entity.Crafts.now(f, level, v);
+        int rich = lamps.getAsInt() - before - poor;
+        com.jrpetty.mcassistant.entity.Restore.torchlitForTests(id, 0);
+        Kit.log("[VT] if71 twenty lamp places lit by a torch: " + poor + " lanterns made with few bars, " + rich + " with plenty");
+        helper.assertTrue(poor == 0 && rich == 4, "lanterns for the places with a torch, when there is iron: " + poor + ", " + rich);
         helper.succeed();
     }
 
@@ -2854,5 +2870,48 @@ public class IdleFolkGameTests {
         helper.assertTrue(said && after == 0, "every odd stone changed for cobble: " + after + " left");
         helper.assertTrue(andesite1 - andesite0 == odd.size() || short0 < odd.size(), "and each of them back in the stores: " + andesite0 + " -> " + andesite1);
         helper.succeed();
+    }
+
+    /**
+     * [worn493] A courier with a breastplate for the stores in its pack carries it and does not put it on; a guard with one does; one given the courier by a
+     * player it wears; and a cook found in the watch's helmet and boots takes them off, into what it has for the stores.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "if81_armour")
+    public static void if81_whose_armour(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6648000, 4);
+        java.util.List<com.jrpetty.mcassistant.entity.AssistantEntity> folk = Villages.folkOf(id);
+        VillageFolkEntity courier = (VillageFolkEntity) folk.get(0), guard = (VillageFolkEntity) folk.get(1), cook = (VillageFolkEntity) folk.get(2), given = (VillageFolkEntity) folk.get(3);
+        courier.setStation(courier.blockPosition(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+        given.setStation(given.blockPosition(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+        cook.setStation(cook.blockPosition(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.COOK);
+        guard.setStation(guard.blockPosition(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.GUARD);
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> plate = s -> s.is(net.minecraft.world.item.Items.IRON_CHESTPLATE);
+        for (VillageFolkEntity f : java.util.List.of(courier, guard)) f.insertItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+        net.minecraft.world.item.ItemStack present = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE);
+        com.jrpetty.mcassistant.entity.Homes.keepsake(present, given, com.jrpetty.mcassistant.entity.Homes.Source.GIFT);
+        given.insertItem(present);
+        cook.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, com.jrpetty.mcassistant.entity.WatchKit.mark(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET)));
+        cook.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+        cook.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_LEGGINGS));
+        boolean couriers = com.jrpetty.mcassistant.entity.WatchKit.mayWearForTests(courier, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+        for (int i = 0; i < 3; i++) com.jrpetty.mcassistant.entity.WatchKit.notItsToWearForTests(cook);
+        boolean bare = cook.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).isEmpty() && cook.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).isEmpty();
+        boolean own = !cook.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).isEmpty();
+        int carried = cook.countCarried(s -> s.is(net.minecraft.world.item.Items.IRON_HELMET) || s.is(net.minecraft.world.item.Items.DIAMOND_BOOTS));
+        com.jrpetty.mcassistant.entity.WatchKit.notItsToWearForTests(guard);
+        helper.runAfterDelay(200, () -> {
+            boolean c = plate.test(courier.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)), g = plate.test(guard.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)),
+                p = plate.test(given.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST));
+            Kit.log("[VT] if81 the breastplate on the courier " + c + ", on the guard " + g + ", on the one given it " + p + "; the cook's helmet and boots off " + bare
+                + ", carried " + carried + ", its own leggings on " + own);
+            helper.assertTrue(!c && !couriers, "a courier does not wear what it carries");
+            helper.assertTrue(g, "a guard wears the breastplate in its pack");
+            helper.assertTrue(p, "a present is worn");
+            helper.assertTrue(bare && carried == 2 && own, "the cook hands in the watch's: " + bare + " " + carried + " " + own);
+            helper.succeed();
+        });
     }
 }

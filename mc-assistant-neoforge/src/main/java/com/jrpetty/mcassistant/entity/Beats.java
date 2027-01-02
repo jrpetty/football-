@@ -713,6 +713,14 @@ final class Beats {
 
     // ------------------------------------------------------------------ the lantern on the night beat
 
+    /**
+     * [lamp493] Lanterns in the stores over what the buildings wait for: a guard goes out with a torch till then. (Thirteen were taken the one night and
+     * none was left for the eighty-five places that wanted one.)
+     */
+    static int lanternsFree(ServerLevel level, Villages.Village v) {
+        return Math.max(0, Market.stock(level, v.id(), s -> s.is(Items.LANTERN)) - Restore.darkPlaces(v.id()) - Restore.torchlitPlaces(v.id()));
+    }
+
     /** A lantern in its free hand on the night beat (the stores', or its own torch), the shield put in its pack; and away at dawn. */
     static void lantern(ServerLevel level, Villages.Village v, VillageFolkEntity g, boolean want) {
         ItemStack off = g.getItemBySlot(EquipmentSlot.OFFHAND);
@@ -721,7 +729,7 @@ final class Beats {
                 LANTERN.add(g.getUUID());
                 return;
             }
-            if (g.countCarried(s -> s.is(Items.LANTERN)) == 0) {
+            if (g.countCarried(s -> s.is(Items.LANTERN)) == 0 && lanternsFree(level, v) > 0) {
                 ItemStack l = Crafts.takeOne(level, v, s -> s.is(Items.LANTERN));
                 if (!l.isEmpty()) {
                     ItemStack left = g.insertItem(l);

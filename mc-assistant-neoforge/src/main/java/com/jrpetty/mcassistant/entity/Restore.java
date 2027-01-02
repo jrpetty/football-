@@ -489,6 +489,7 @@ public final class Restore {
         TOLD.clear();
         EMPTY_WINDOWS.clear();
         DARK.clear();
+        TORCHLIT.clear();
         REPAIRED.clear();
         TALLY.clear();
         LAST.clear();
@@ -864,6 +865,12 @@ public final class Restore {
      */
     private static List<Fix> toMend(ServerLevel level, UUID id, Ledger.Building b, String design) {
         List<Fix> all = diff(level, b, design);
+        // [lamp493] How many of its lamp places do with a torch near them, for the smith (Crafts.lampTurn).
+        int does = 0;
+        for (Fix f : all) if (lampGone(f) && lit(level, f.pos())) does++;
+        Map<Long, Integer> torchlit = TORCHLIT.computeIfAbsent(id, k -> new ConcurrentHashMap<>());
+        if (does > 0) torchlit.put(b.anchor().asLong(), does);
+        else torchlit.remove(b.anchor().asLong());
         // [lamp481] A lamp place in the light of a torch near it waits till there are lanterns to go round.
         if (all.stream().anyMatch(Restore::lampGone) && Market.stock(level, id, s -> s.is(Items.LANTERN)) <= Crafts.LANTERNS_KEPT) {
             all.removeIf(f -> lampGone(f) && lit(level, f.pos()));
@@ -970,6 +977,23 @@ public final class Restore {
 
     public static int darkPlaces(UUID village) {
         return DARK.getOrDefault(village, 0);
+    }
+
+    /**
+     * [lamp493] By town and building: the places for a lamp that have none but stand in the light of a torch put up near them till there was one. They
+     * were no dark places, so no smith heard of them: Rowanleigh had eighty-five, two hundred bars of iron of an evening and not one lantern in its stores.
+     */
+    private static final Map<UUID, Map<Long, Integer>> TORCHLIT = new ConcurrentHashMap<>();
+
+    /** Tests: so many of them in the light of a torch. */
+    public static void torchlitForTests(UUID village, int n) {
+        TORCHLIT.put(village, new ConcurrentHashMap<>(Map.of(0L, n)));
+    }
+
+    public static int torchlitPlaces(UUID village) {
+        int n = 0;
+        for (int k : TORCHLIT.getOrDefault(village, Map.of()).values()) n += k;
+        return n;
     }
 
     /** Tests: so many of them dark. */
@@ -1136,6 +1160,10 @@ public final class Restore {
             case CARPET -> Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.WOOL_CARPETS)) > 0 || woolForRugs(level, v);
             case BARREL, CHEST, CRAFTING_TABLE, LADDER, FENCE, GATE -> Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.LOGS)) >= PLENTY || lyingThere(level, v, part);
             case HAY -> lyingThere(level, v, part) || wheatToBale(level, v);
+            // [lying493] A bed, a cauldron, a shelf, an anvil: made already, and for nothing else. (Rowanleigh had five beds and a cauldron in its storehouse
+            // for days, sixteen beds wanting in its terraces, and its menders not allowed one of them: it owed for its bread.)
+            case BED, CAULDRON, BOOKSHELF, LECTERN, ENCHANTING, BREWING, SMOKER, LOOM, GRINDSTONE, CAMPFIRE, NOTE_BLOCK, CARTOGRAPHY, ANVIL, BELL, FURNACE ->
+                lyingThere(level, v, part);
             default -> false;
         };
     }

@@ -890,6 +890,65 @@ public class IntegrityGameTests {
     }
 
     /**
+     * ti16: [lying493] An infirmary of the same town, not a coin to spend, with its beds and its cauldron gone. With wool and iron in the stores they wait;
+     * with two beds and a cauldron lying there made, the menders put them in.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ti16_the_bed_in_the_stores")
+    public static void ti16_the_bed_in_the_stores(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1669000);
+        BlockPos at = Kit.surface(level, t.shop().anchor().getX() - 30, Z - 26);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "infirmary", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(t.id(), "infirmary", at, net.minecraft.core.Direction.NORTH);
+        java.util.List<BlockPos> beds = new java.util.ArrayList<>(), pots = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("infirmary", at, net.minecraft.core.Direction.NORTH, 13)) {
+            if (level.getBlockState(p.pos()).isAir()) continue;
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BED) beds.add(p.pos());
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.CAULDRON) pots.add(p.pos());
+        }
+        helper.assertTrue(beds.size() >= 2 && !pots.isEmpty(), "an infirmary with beds and a cauldron: " + beds.size() + ", " + pots.size());
+        java.util.List<BlockPos> all = new java.util.ArrayList<>(beds);
+        all.addAll(pots);
+        for (BlockPos p : all) level.destroyBlock(p, false);
+        for (net.minecraft.world.entity.item.ItemEntity e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(20))) e.discard();
+        TownBlocks.invalidate(t.id());
+        give(level, t, net.minecraft.world.item.Items.WHITE_WOOL, 20);
+        give(level, t, net.minecraft.world.item.Items.IRON_INGOT, 20);
+        com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, t.v());
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), 2);
+        com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), 0L);
+        Restore.standDownForTests(false);
+        int none = 0, made = 0, set = 0;
+        try (com.jrpetty.mcassistant.entity.Accounts.Scope a = com.jrpetty.mcassistant.entity.Accounts.as(com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS,
+                com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 4; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : all) if (!level.getBlockState(p).isAir()) none++;
+            give(level, t, net.minecraft.world.item.Items.BROWN_BED, 1);
+            give(level, t, net.minecraft.world.item.Items.BROWN_BED, 1);
+            give(level, t, net.minecraft.world.item.Items.CAULDRON, 1);
+            Restore.resetForTests();
+            Restore.standDownForTests(false);
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 8; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : beds) if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.BEDS)) made++;
+            for (BlockPos p : pots) if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.CAULDRON)) set++;
+        } finally {
+            Restore.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+        }
+        Kit.log("ti16 " + beds.size() + " beds and " + pots.size() + " cauldrons gone; with wool and iron only " + none + " put back; with two beds and a cauldron in the stores "
+            + made + " beds and " + set + " cauldrons");
+        helper.assertTrue(none == 0, "nothing made for them by a town without a coin: " + none);
+        helper.assertTrue(made == 2 && set == 1, "the beds and the cauldron in the stores put in: " + made + ", " + set);
+        helper.succeed();
+    }
+
+    /**
      * ti14: [lying488] The same town, not a coin to spend, with a pen whose fence is gone along one side. With the fences lying in its stores the menders put
      * them up; with none there, and a few logs, it waits for better days.
      */

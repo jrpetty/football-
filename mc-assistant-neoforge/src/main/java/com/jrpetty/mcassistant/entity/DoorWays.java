@@ -463,7 +463,7 @@ public final class DoorWays {
                     prev = col;
                     continue;
                 }
-                if (roofed) return BLOCKED;
+                if (roofed && !hollow(level, feet)) return BLOCKED;
                 int bottom = feet.getY() - 1;
                 while (bottom > feet.getY() - 1 - MOST_FILL && !solid(level, feet.atY(bottom - 1))) bottom--;
                 if (!solid(level, feet.atY(bottom - 1))) return BLOCKED;      // too deep a hole to build up
@@ -477,6 +477,21 @@ public final class DoorWays {
             prev = col;
         }
         return null;
+    }
+
+    /**
+     * [doors493] Under the eaves, but nothing laid there to step down to: two and more of air, and the world's own ground or a field at the bottom. That is
+     * built up like any other hollow. (Rowanleigh's shop stood with its door three over a strip of wheat; its roof came out over the doorstep, and a
+     * porch's floor is never touched, so nobody had got in for a week.)
+     */
+    private static boolean hollow(Level level, BlockPos feet) {
+        for (int down = 1; down <= MOST_FILL + 1; down++) {
+            BlockPos p = feet.below(down);
+            if (!solid(level, p)) continue;
+            BlockState st = level.getBlockState(p);
+            return down > 2 && (MineStairs.ground(st) || st.is(Blocks.FARMLAND) || st.is(Blocks.DIRT_PATH));
+        }
+        return false;
     }
 
     /** [doors492] A crop, or another plant that is not simply built over, and no player's: taken up where a step is to be laid. */
