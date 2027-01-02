@@ -1072,6 +1072,49 @@ public class HomeMakingGameTests {
         });
     }
 
+    /**
+     * hm47: [bed470] Two folk of the town with the one bed (one claimed it while the other was off out of anybody's sight): the town sees it by day, whoever
+     * lives in the house it stands in keeps it, and the other has one of its own to look for. Two with a bed of no house's: one keeps it.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "hm47_one_bed_each")
+    public static void hm47_one_bed_each(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 2550000, false, 6000);
+        for (int i = 0; i < 2; i++) VillageFolkSpawnerBlock.raise(level, t.heart().offset(2 + i, 0, 2), 0.0F);
+        helper.runAtTickTime(20, () -> {
+            java.util.List<VillageFolkEntity> folk = new java.util.ArrayList<>();
+            for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(t.id())) if (a instanceof VillageFolkEntity f && !f.isBaby()) folk.add(f);
+            helper.assertTrue(folk.size() >= 2, "two grown folk: " + folk.size());
+            BlockPos ours = house(level, t.id(), t.heart(), 30, 20);
+            Homes.tickForTests(level, t.v());
+            VillageFolkEntity in = null, out = null;
+            for (VillageFolkEntity f : folk) if (Homes.homeOf(f) != null) in = f; else out = f;
+            if (out == null) for (VillageFolkEntity f : folk) if (f != in) out = f;
+            BlockPos bed = null;
+            for (BlockPos q : BlockPos.betweenClosed(ours.offset(-9, -3, -9), ours.offset(9, 8, 9))) if (head(level, q)) bed = q.immutable();
+            helper.assertTrue(in != null && bed != null, "one of the house, and a bed in it: " + in + ", " + bed);
+            boolean both = Homes.homeOf(out) != null;
+            for (VillageFolkEntity f : folk) f.forgetBed();
+            out.takeBedForTests(bed);
+            in.takeBedForTests(bed);
+            int n = Homes.oneBedEachForTests(level, t.id());
+            BlockPos inBed = in.bedPos(), outBed = out.bedPos();
+            // A bed in the open, nobody's house: one of them keeps it, and which does not change at the next look.
+            BlockPos open = Kit.surface(level, 2550000 - 40, Z + 40);
+            level.setBlock(open, net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2);
+            in.takeBedForTests(open);
+            out.takeBedForTests(open);
+            int m = Homes.oneBedEachForTests(level, t.id()), again = Homes.oneBedEachForTests(level, t.id());
+            boolean one = open.equals(in.bedPos()) != open.equals(out.bedPos());
+            Kit.log("hm47 the one bed: let go " + n + ", the householder's " + inBed + ", the other's " + outBed + " (both of houses " + both + "); in the open: let go " + m
+                + ", then " + again + ", one has it " + one);
+            helper.assertTrue(n == 1 && (bed.equals(inBed) != bed.equals(outBed)) && (both || bed.equals(inBed)), "the householder keeps it: " + n + ", " + inBed + ", " + outBed);
+            helper.assertTrue(m == 1 && again == 0 && one, "one of the two keeps the one in the open: " + m + ", " + again + ", " + one);
+            helper.succeed();
+        });
+    }
+
     private static boolean head(ServerLevel level, BlockPos q) {
         net.minecraft.world.level.block.state.BlockState s = level.getBlockState(q);
         return s.getBlock() instanceof net.minecraft.world.level.block.BedBlock

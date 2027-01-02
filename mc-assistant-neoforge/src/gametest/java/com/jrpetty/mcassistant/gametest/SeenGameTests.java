@@ -146,6 +146,57 @@ public class SeenGameTests {
         else helper.fail(ok.summary());
     }
 
+    /**
+     * sn14: [tower470] The square's wall with the town's notice board on its line, a log filled into the ground under it, and a pond across it. Walls gone up
+     * on top of each other over all three come down; on the log and over the pond it is a low wall again, on the board none; and there it stays.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "sn14_no_wall_on_a_wall")
+    public static void sn14_no_wall_on_a_wall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        PropertyKit.T t = PropertyKit.town(helper, level, 6156000, Z, 8, 40);
+        BlockPos h = t.heart();
+        int r = TownPlan.PLAZA;
+        Villages.gotSoFarForTests(level, t.id(), h, Villages.Age.STONE, List.of("fortify"), 8);
+        Villages.Village v = Villages.get(t.id());
+        com.jrpetty.mcassistant.village.Ledger.built(t.id(), "fortify", h, Direction.NORTH);
+        stores(level, t.id(), h, Items.STONE_BRICKS, Items.COBBLESTONE, Items.LANTERN);
+        // The board at z 5, the log at z 8, the pond at z 9 to 11 (and two either side of the line), on the east side.
+        for (int y = 0; y < 5; y++) level.setBlock(h.offset(r, y, 5), com.jrpetty.mcassistant.McAssistantMod.VILLAGE_BOARD.get().defaultBlockState()
+            .setValue(com.jrpetty.mcassistant.block.VillageBoardBlock.ROW, y), 2 | 16);
+        level.setBlock(h.offset(r, -1, 8), Blocks.OAK_LOG.defaultBlockState(), 2);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = 9; dz <= 11; dz++) for (int y = -2; y <= -1; y++) level.setBlock(h.offset(r + dx, y, dz), Blocks.WATER.defaultBlockState(), 2 | 16);
+        for (int dz : new int[]{ 5, 8, 9, 10 }) {
+            int from = dz == 5 ? 5 : 0;
+            for (int y = from; y < from + 24; y++) level.setBlock(h.offset(r, y, dz), (y - from) % 2 == 0 ? Blocks.COBBLESTONE.defaultBlockState()
+                : Blocks.COBBLESTONE_SLAB.defaultBlockState(), 2 | 16);
+        }
+        com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
+        int[] done = new int[3], again = new int[3];
+        try {
+            for (int i = 0; i < 3; i++) done = SeenForTests.wall(level, v, 200);
+            for (int i = 0; i < 4; i++) again = SeenForTests.wall(level, v, 200);
+        } finally { com.jrpetty.mcassistant.entity.TownJobs.instantForTests(false); }
+        Kit.Expect ok = new Kit.Expect();
+        StringBuilder cols = new StringBuilder();
+        for (int dz : new int[]{ 5, 8, 9, 10, 11 }) {
+            int n = 0, top = -9;
+            for (int y = 0; y < 40; y++) {
+                BlockState s = level.getBlockState(h.offset(r, y, dz));
+                if (s.isAir() || s.getBlock() instanceof com.jrpetty.mcassistant.block.VillageBoardBlock) continue;
+                n++;
+                top = y;
+            }
+            cols.append(" z").append(dz).append(": ").append(n).append(" to ").append(top);
+            if (dz == 5) ok.that(n == 0, "nothing on the board: " + n);
+            else ok.that(n >= 1 && top <= 3, "a low wall at " + dz + ": " + n + " blocks, the top one at " + top);
+            if (dz >= 9) ok.that(level.getFluidState(h.offset(r, -1, dz)).isEmpty() && level.getFluidState(h.offset(r, -2, dz)).isEmpty(), "on a footing up from the bed at " + dz);
+        }
+        Kit.log("[SEEN] sn14" + cols + "; the last look " + java.util.Arrays.toString(done) + ", four looks later " + java.util.Arrays.toString(again));
+        ok.that(again[0] == 0 && again[1] == 0 && again[2] == 0, "and looked at again and again nothing more is done: " + java.util.Arrays.toString(again));
+        if (ok.clean()) helper.succeed();
+        else helper.fail(ok.summary());
+    }
+
     @GameTest(template = EMPTY, timeoutTicks = 400, batch = "sn02_turf")
     public static void sn02_turf(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

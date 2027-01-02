@@ -48,7 +48,7 @@ final class SquareWall {
     /** The stores keep this much brick besides, for the builders. */
     private static final int KEEP = 64;
     /** How far up over the ground an old wall's columns are looked at: they went up on top of each other. */
-    private static final int HIGH = 18;
+    private static final int HIGH = 18, HIGHEST = 48;
 
     /** One cell to put right: taken down if there is something of the wall's there it does not want, then laid if it wants something. */
     private record Fix(BlockPos pos, @Nullable BlockState want, boolean arch) {}
@@ -272,24 +272,30 @@ final class SquareWall {
             int along = Math.abs(c[0]) == TownPlan.PLAZA ? c[1] : c[0];
             boolean gateway = Math.abs(along) <= TownPlan.AVENUE;                 // the watch's gate hangs in it: only the arch over it seen to
             boolean pond = !level.getFluidState(new BlockPos(x, g - 1, z)).isEmpty();
+            // [tower470] On the town's notice board there is no wall: what was laid on it comes down. On anything else of somebody's, none of ours to touch.
+            BlockState under = level.getBlockState(new BlockPos(x, g - 1, z));
+            boolean board = under.getBlock() instanceof com.jrpetty.mcassistant.block.VillageBoardBlock;
+            if (!board && others(level, v, new BlockPos(x, g - 1, z))) continue;
+            int high = Math.max(HIGH, Math.min(HIGHEST, BuildGoal.groundTop(level, x, z) - g + 1));
             if (!pond && (!clear(level, x, z, g, gateway) || level.getBlockState(new BlockPos(x, g - 1, z)).is(Blocks.FARMLAND))) continue;   // somebody's: the wall goes round it
             if (others(level, v, new BlockPos(x, g, z))) continue;
             boolean theirs = false;
-            for (int y = g - 1; y <= g + HIGH && !theirs; y++) theirs = PlayerBlocks.placed(level, new BlockPos(x, y, z));
+            for (int y = board ? g : g - 1; y <= g + high && !theirs; y++) theirs = PlayerBlocks.placed(level, new BlockPos(x, y, z));
             if (theirs) continue;
-            Map<Integer, BlockState> want = pond ? drawn(wet.getOrDefault(key, List.of()), 0, kind)
+            Map<Integer, BlockState> want = board ? Map.of() : pond ? drawn(wet.getOrDefault(key, List.of()), 0, kind)
                 : drawn(plan.getOrDefault(key, List.of()), g - base.getY(), kind);
-            for (int y = g + HIGH; y >= g; y--) {
+            for (int y = g + high; y >= g; y--) {
                 BlockPos p = new BlockPos(x, y, z);
                 BlockState s = level.getBlockState(p), wants = want.get(y);
+                if (board && !SiteWork.wallStuff(s)) continue;
                 if (gateway && wants == null || !course(s) || wants != null && fits(s, wants, kind == Kind.EITHER) || others(level, v, p)) continue;
                 w.left.add(new Fix(p, wants, gateway));
             }
-            for (int y = g; y <= g + 8; y++) {
+            for (int y = pond ? g - 7 : g; y <= g + 8; y++) {                     // (its footing first, where it stands in water)
                 BlockState wants = want.get(y);
                 BlockPos p = new BlockPos(x, y, z);
                 BlockState s = level.getBlockState(p);
-                if (wants != null && (s.isAir() || s.canBeReplaced() && s.getFluidState().isEmpty()) && !others(level, v, p)) w.left.add(new Fix(p, wants, gateway));
+                if (wants != null && (s.isAir() || s.canBeReplaced() && (y < g || s.getFluidState().isEmpty())) && !others(level, v, p)) w.left.add(new Fix(p, wants, gateway));
             }
         }
         // Nothing in the stores to lay and nothing to take down: no hand called out to stand and look at it.

@@ -366,7 +366,10 @@ public final class StreetAmenities {
                 SHORT.put(id, "waiting for a hand to make " + words(kind));
                 return false;
             }
-            if (make(level, v, item, kind).isEmpty()) return false;
+            if (make(level, v, item, kind).isEmpty()) {
+                MISSED.put(id + "/" + kind, level.getGameTime());            // [idle470] nothing to make it of: the next thing first, and no hand called to the bench for it again yet
+                return false;
+            }
         }
         if (!TownBlocks.mayAll(level, v, TownBlocks.Why.DECOR, spot.pos())) return false;
         if (!TownJobs.atWork(level, v, "street furniture", spot.pos(), "setting out " + words(kind))) {
@@ -950,6 +953,9 @@ public final class StreetAmenities {
         } else {
             String[] p = note.split(",");
             if (p.length < 5 || p[4].equals("1")) return false;
+            Long missed = MISSED.get(id + "/gazebo");                            // [idle470] the stores had nothing for it a while ago
+            long now = level.getGameTime();
+            if (missed != null && now - missed < MISS_WAIT && now >= missed) return false;
             c = new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
             open = Direction.byName(p[3]);
             if (open == null) open = Direction.SOUTH;
@@ -984,6 +990,7 @@ public final class StreetAmenities {
             }
             if (!ok) {
                 SHORT.put(id, "the gazebo waits on the stores for " + want.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT));
+                if (laid == 0) MISSED.put(id + "/gazebo", level.getGameTime());
                 return laid > 0;
             }
             if (++laid >= GAZEBO_STEP) break;

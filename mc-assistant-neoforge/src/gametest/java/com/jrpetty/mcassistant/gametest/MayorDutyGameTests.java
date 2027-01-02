@@ -259,6 +259,44 @@ public class MayorDutyGameTests {
         });
     }
 
+    /**
+     * md22: [light470] A street light approved, and a stair laid since where it was to stand: it goes up close by instead. And one with no spot left about
+     * it at all is let go, and the town told. (A hand was sent to one such every morning for a week.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "md22_light_moves")
+    public static void md22_a_light_where_there_is_room(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2 * 24000L + 2000L);
+        Villages.Village v = town(helper, X + 63000, 8);
+        helper.runAtTickTime(10, () -> {
+            UUID id = v.id();
+            store(level, v, Items.TORCH, 40);
+            store(level, v, Items.OAK_FENCE, 8);
+            MayorDuty.clearPetitionsForTests(id);
+            BlockPos spot = MayorDuty.lampSpotForTests(level, v);
+            helper.assertTrue(spot != null, "somewhere for a street light");
+            int n = MayorDuty.petitionForTests(level, v, folk(id).get(0), spot, "LIGHT");
+            Petitions.approveForTests(level, id, n);
+            level.setBlockAndUpdate(spot.below(), Blocks.COBBLESTONE_STAIRS.defaultBlockState());
+            int built = Petitions.workForTests(level, v);
+            BlockPos at = Petitions.atForTests(id, n);
+            Kit.log("md22 a stair under " + spot.toShortString() + ": built " + built + " at " + at.toShortString() + " " + level.getBlockState(at)
+                + " / " + level.getBlockState(at.above()) + ", " + Petitions.stateForTests(id, n));
+            helper.assertTrue(built == 1 && !at.equals(spot) && at.distSqr(spot) < 36 && level.getBlockState(at.above()).is(Blocks.TORCH)
+                && level.getBlockState(spot).isAir(), "the light close by: " + built + " at " + at);
+            // And one with every spot about it taken.
+            BlockPos full = at.offset(0, 0, 20);
+            full = Kit.surface(level, full.getX(), full.getZ());
+            for (BlockPos q : BlockPos.betweenClosed(full.offset(-5, 0, -5), full.offset(5, 0, 5))) level.setBlock(q, Blocks.COBBLESTONE_STAIRS.defaultBlockState(), 2);
+            int m = MayorDuty.petitionForTests(level, v, folk(id).get(1), full, "LIGHT");
+            Petitions.approveForTests(level, id, m);
+            int none = Petitions.workForTests(level, v);
+            Kit.log("md22 nowhere to put it: " + none + ", " + Petitions.stateForTests(id, m) + "; the news " + Villages.news(id));
+            helper.assertTrue(none == 0 && Petitions.stateForTests(id, m).startsWith("lapsed"), "let go: " + Petitions.stateForTests(id, m));
+            helper.succeed();
+        });
+    }
+
     // ============================================================ md03 ignored: an item lapses with its consequence
 
     @GameTest(template = EMPTY, timeoutTicks = 300, batch = "md03_lapse")

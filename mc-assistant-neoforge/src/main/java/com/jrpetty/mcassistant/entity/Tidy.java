@@ -405,6 +405,7 @@ public final class Tidy {
         return switch (s.kind()) {
             case SPILL -> "clearing up a spill";
             case HOLE -> "filling in a hole";
+            case GAP -> "filling in a gap by the street";
             case PILLAR -> "taking down a pillar somebody left";
             case CAMP_BED -> "taking up the camp's beds";
             case CHEST -> "taking in a chest left out";

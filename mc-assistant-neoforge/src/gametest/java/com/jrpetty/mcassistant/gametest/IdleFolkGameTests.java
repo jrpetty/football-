@@ -1766,6 +1766,9 @@ public class IdleFolkGameTests {
             f.setJob(StationTask.SMELT);
             smelters.add(f);
         }
+        int lights = com.jrpetty.mcassistant.entity.Fuel.burnersShareForTests(level, id);                  // [light470] not a torch in the stores: a few for those
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH, 32));
+        Villages.forgetStock();
         int before = com.jrpetty.mcassistant.entity.Fuel.burnersShareForTests(level, id);
         boolean idle = smelters.get(0).burnCharcoal();
         com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 32));
@@ -1779,6 +1782,7 @@ public class IdleFolkGameTests {
         Kit.log("[VT] if51 " + Villages.headcount(id) + " folk, " + stored + " logs (the houses' half " + keep + "): share " + before + " with no iron, " + share
             + " with it; burning " + idle + ", " + first + "; logs left " + left + ", share left " + over + "; " + smelters.get(1).debugLine());
         helper.assertTrue(stored <= keep, "a town short of timber: " + stored + " of " + keep);
+        helper.assertTrue(lights > 0 && lights <= 16, "a few for the lights, with no torches in the stores: " + lights);
         helper.assertTrue(before == 0 && !idle, "nothing burnt with no iron waiting: " + before);
         helper.assertTrue(share >= 10 && first, "a share with iron waiting: " + share);
         helper.assertTrue(stored - left == share && over == 0, "the day's share and no more: " + (stored - left) + " of " + share + ", " + over + " left");

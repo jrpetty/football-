@@ -567,11 +567,13 @@ public final class Petitions {
         };
         if (k == Kind.ROAD) return road(level, v, c, at, what);
         if (!afford(level, v, k)) return 0;
-        if (k == Kind.BENCH && !(clear(level, at) && TownBlocks.mayPlace(level, v, at, TownBlocks.Why.DECOR))) {
+        if ((k == Kind.BENCH || k == Kind.LIGHT) && !fits(level, v, k, at)) {
             // [idle418] Something stands there now, or the town's own ways have it: another spot by the same house, or let go. (A hand stood
             // before the spot half the morning, and the next day another did.)
-            BlockPos other = benchSpot(level, v, houseAt(v.id(), at), at);
-            if (other != null && !other.equals(at) && clear(level, other) && TownBlocks.mayPlace(level, v, other, TownBlocks.Why.DECOR)) {
+            // [light470] And so a street light's. (Ashacre's and Greenveld's had a hand sent to them on seven mornings running, one of them to a stair.)
+            Ledger.Building house = houseAt(v.id(), at);
+            BlockPos other = k == Kind.BENCH ? benchSpot(level, v, house, at) : lampSpot(level, v, house, at);
+            if (other != null && !other.equals(at) && fits(level, v, k, other)) {
                 c.putLong("at", other.asLong());
                 Civics.changed();
                 at = other;
@@ -595,6 +597,12 @@ public final class Petitions {
         return 1;
     }
 
+    /** Could it go here: the spot clear, and nobody else's? */
+    private static boolean fits(ServerLevel level, Villages.Village v, Kind k, BlockPos at) {
+        if (k == Kind.BENCH) return clear(level, at) && TownBlocks.mayPlace(level, v, at, TownBlocks.Why.DECOR);
+        return clear(level, at) && level.getBlockState(at.above(2)).canBeReplaced() && TownBlocks.mayAll(level, v, TownBlocks.Why.LAMP, at, at.above());
+    }
+
     /** Tests: would a hand be sent to dig a well? */
     public static boolean wellForTests(ServerLevel level, Villages.Village v) { return afford(level, v, Kind.WELL); }
 
@@ -603,7 +611,9 @@ public final class Petitions {
         UUID id = v.id();
         return switch (k) {
             case BENCH -> Market.stock(level, id, s -> s.is(ItemTags.WOODEN_STAIRS)) > 0 || Market.stock(level, id, s -> s.is(ItemTags.PLANKS)) >= 2;
-            case LIGHT -> (Market.stock(level, id, s -> s.is(Items.TORCH)) > 0 || Market.stock(level, id, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL)) > 0)
+            // [light470] (The smelters' coal is not a street light's: a hand was sent every day for one, and told so at the stores.)
+            case LIGHT -> (Market.stock(level, id, s -> s.is(Items.TORCH)) > 0 && TownBudget.mayTake(level, id, new ItemStack(Items.TORCH), 1) >= 1
+                    || !Fuel.keptForSmelting(level, id) && Market.stock(level, id, s -> s.is(Items.COAL) || s.is(Items.CHARCOAL)) > 0)
                 && Market.stock(level, id, s -> s.is(ItemTags.PLANKS) || s.is(ItemTags.WOODEN_FENCES)) >= 2;
             case WELL -> Market.stock(level, id, s -> s.is(Items.COBBLESTONE)) >= 8
                 && TownBudget.mayTake(level, id, new ItemStack(Items.COBBLESTONE), 8) >= 8               // [0.382.0] and the day's money
@@ -863,6 +873,13 @@ public final class Petitions {
         council(level, village, lines);
         for (Assemblies.Line l : lines) if (l.effect() != null) l.effect().run();
         return lines.size();
+    }
+
+    /** Tests: on the town's works, whoever has signed it. */
+    public static void approveForTests(ServerLevel level, UUID village, int petition) {
+        Villages.Village v = Villages.get(village);
+        CompoundTag c = byId(village, petition);
+        if (v != null && c != null) approve(level, v, c, "the council");
     }
 
     /** Tests: the town's works on its petitions, a look now. */

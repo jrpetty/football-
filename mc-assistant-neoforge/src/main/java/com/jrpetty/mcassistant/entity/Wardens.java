@@ -309,8 +309,11 @@ public final class Wardens {
         if (dark.isEmpty()) return;
         if (!(dark.get(0) instanceof LongTag l)) { dark.remove(0); return; }
         BlockPos at = BlockPos.of(l.getAsLong());
-        if (!Arrived.at(level, at)) return;
-        if (!Petitions.clear(level, at) || level.getBrightness(LightLayer.BLOCK, at) >= DARK + 4 || !lampAllowed(level, at)) {
+        if (!Arrived.at(level, at)) {
+            if (dark.size() > 1) dark.add(dark.remove(0));               // [light470] its turn again after the others, and not in front of them
+            return;
+        }
+        if (!Petitions.clear(level, at) || !level.getBlockState(at.above(2)).canBeReplaced() || level.getBrightness(LightLayer.BLOCK, at) >= DARK + 4 || !lampAllowed(level, at)) {
             dark.remove(0);                                      // something stands there now, or it is lit already, or a street runs there
             Civics.changed();
             return;

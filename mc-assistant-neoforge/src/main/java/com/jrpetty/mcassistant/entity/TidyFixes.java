@@ -34,6 +34,8 @@ final class TidyFixes {
 
     /** A hole filled this deep at most (a deeper one is a shaft, or a cave's mouth: somebody's to see to by hand). */
     static final int DEEPEST = 8;
+    /** [gap470] The cobblestone over which a gap is filled with rubble. */
+    static final int RUBBLE_KEPT = 256;
     /** Scaffolding struck this far down at most. */
     static final int SCAFFOLD_DEPTH = 32;
     /** The tallest trunk felled as one half-felled tree. */
@@ -90,6 +92,27 @@ final class TidyFixes {
                     BlockState at = level.getBlockState(q);
                     if (!at.canBeReplaced() || !mayChange(level, v, q)) break;
                     BlockState fill = ground(level, v, q, y == want);
+                    if (fill == null) return any;
+                    if (!at.isAir()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+                    level.setBlockAndUpdate(q, fill);
+                    any = true;
+                }
+                return any;
+            }
+            case GAP -> {
+                int want = Eyesores.gapTo(level, v, p);
+                if (want <= p.getY()) return false;
+                boolean any = false;
+                for (int y = p.getY() + 1; y <= want; y++) {
+                    BlockPos q = new BlockPos(p.getX(), y, p.getZ());
+                    BlockState at = level.getBlockState(q);
+                    if (!at.canBeReplaced() || !mayChange(level, v, q)) break;
+                    // Rubble at the bottom, where the town has it to spare, and its earth kept for the top.
+                    boolean rubble = y < want && com.jrpetty.mcassistant.entity.Market.stock(level, v.id(), i -> i.is(Items.COBBLESTONE)) > RUBBLE_KEPT
+                        && TownWork.take(level, v, i -> i.is(Items.COBBLESTONE), 1);
+                    BlockState fill = rubble ? Blocks.COBBLESTONE.defaultBlockState() : TownWork.take(level, v, i -> i.is(Items.DIRT), 1)
+                        ? (y == want ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState()
+                        : TownWork.take(level, v, i -> i.is(Items.COBBLESTONE), 1) ? Blocks.COBBLESTONE.defaultBlockState() : null;
                     if (fill == null) return any;
                     if (!at.isAir()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
                     level.setBlockAndUpdate(q, fill);

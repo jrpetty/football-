@@ -783,4 +783,54 @@ public class IntegrityGameTests {
         helper.assertTrue(in == panes.size(), "every window glazed: " + in + " of " + panes.size());
         helper.succeed();
     }
+
+    /**
+     * [plenty470] The same town with a meeting hall whose posts are gone. With a few logs in the stores it waits for better days; with five hundred and more
+     * the menders set the posts, whatever the town owes.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ti10_posts_out_of_plenty")
+    public static void ti10_posts_out_of_plenty(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1645000);
+        BlockPos at = Kit.surface(level, t.shop().anchor().getX() - 30, Z - 26);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "hall", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(t.id(), "hall", at, net.minecraft.core.Direction.NORTH);
+        java.util.List<BlockPos> posts = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("hall", at, net.minecraft.core.Direction.NORTH, 13)) {
+            if (p.style() != com.jrpetty.mcassistant.entity.goal.Blueprints.Style.POST || posts.size() >= 12 || !level.getBlockState(p.pos()).is(net.minecraft.tags.BlockTags.LOGS)) continue;
+            posts.add(p.pos());
+        }
+        for (BlockPos p : posts) level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        helper.assertTrue(posts.size() == 12, "a hall with posts: " + posts.size());
+        TownBlocks.invalidate(t.id());
+        give(level, t, net.minecraft.world.item.Items.OAK_LOG, 40);
+        com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, t.v());
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), 2);
+        com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), 0L);
+        Restore.standDownForTests(false);
+        int few = 0, many = 0;
+        try (com.jrpetty.mcassistant.entity.Accounts.Scope a = com.jrpetty.mcassistant.entity.Accounts.as(com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS,
+                com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 4; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : posts) if (!level.getBlockState(p).isAir()) few++;
+            for (int k = 0; k < 10; k++) give(level, t, net.minecraft.world.item.Items.OAK_LOG, 64);
+            Restore.resetForTests();
+            Restore.standDownForTests(false);
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 6; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : posts) if (!level.getBlockState(p).isAir()) many++;
+        } finally {
+            Restore.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+        }
+        Kit.log("ti10 posts set of " + posts.size() + ": " + few + " out of forty logs, " + many + " out of plenty");
+        helper.assertTrue(few == 0, "the last of its timber kept: " + few);
+        helper.assertTrue(many == posts.size(), "every post set out of plenty: " + many + " of " + posts.size());
+        helper.succeed();
+    }
 }

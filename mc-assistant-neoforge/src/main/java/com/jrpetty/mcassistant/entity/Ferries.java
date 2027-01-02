@@ -539,6 +539,13 @@ public final class Ferries {
         return steps == null || steps.isEmpty();
     }
 
+    /** [light470] Is there a ferry bell in the stores, or what one is made of? */
+    private static boolean bellToBeHad(ServerLevel level, Villages.Village v) {
+        net.minecraft.world.item.Item bell = McAssistantMod.FERRY_BELL_ITEM.get();
+        if (Market.stock(level, v.id(), s -> s.is(bell)) > 0) return true;
+        return Tiers.allows(level, Villages.ageOf(v.id()), bell) && Bench.plan(level, v, bell, 1, Bench.handOf(level, v, null, null)).ok();
+    }
+
     /** One landing built (or put right): true once it all stands. */
     private static boolean landing(ServerLevel level, Villages.Village v, Crossing c, int end, boolean free) {
         Direction out = end == 0 ? c.way : c.way.getOpposite();
@@ -551,6 +558,9 @@ public final class Ferries {
         boolean lampUp = level.getBlockState(lampPost.above()).getBlock() instanceof net.minecraft.world.level.block.LanternBlock;
         boolean bellUp = level.getBlockState(bellAt).is(McAssistantMod.FERRY_BELL.get());
         if (!missing && lampUp && bellUp && stepped(level, c, end)) return true;
+        // [light470] Only its lantern or its bell to come, and neither to be had: it serves without, and nobody is sent to stand at it.
+        if (!free && !missing && stepped(level, c, end) && !(!lampUp && Market.stock(level, v.id(), s -> s.is(net.minecraft.world.item.Items.LANTERN)) > 0)
+            && !(!bellUp && bellToBeHad(level, v))) return true;
         if (!free && Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.PLANKS) || s.is(net.minecraft.tags.ItemTags.LOGS)) == 0) return false;
         if (!free && !TownJobs.atWork(level, v, "ferry", c.root(end), "building the ferry landing", AssistantEntity.StationTask.FISH)) return false;
         for (int k = 0; k < planks.size(); k++) {

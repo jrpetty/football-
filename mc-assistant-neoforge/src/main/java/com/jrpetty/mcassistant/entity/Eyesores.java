@@ -59,7 +59,7 @@ public final class Eyesores {
 
     /** What spoils the look, the worst first (the crew sees to the worst first). */
     public enum Kind {
-        SPILL("a spill", 100), HOLE("a hole", 90), PILLAR("a pillar", 80), CAMP_BED("a camp bed", 70),
+        SPILL("a spill", 100), HOLE("a hole", 90), GAP("a gap left open", 85), PILLAR("a pillar", 80), CAMP_BED("a camp bed", 70),
         CHEST("a chest left out", 65), SCAFFOLD("scaffolding", 60), ROAD("a pothole in the street", 58), STRAY("a stray block", 55),
         TREE("a tree in the street", 52),
         SAPLING("a sapling in the street", 50), HALF_TREE("a half-felled tree", 45), TORCH("a torch on the ground", 30), SCAR("a scar in the turf", 25),
@@ -642,7 +642,8 @@ public final class Eyesores {
                 if (top(level, x + ox, z + oz) >= y + 2) deep++;
             }
         }
-        if (deep >= 5 && min4 >= y + 1) return new Spot(Kind.HOLE, at, (min4 - y) + " deep");
+        boolean theirs = PlayerBlocks.dug(level, at.above()) && PlayerBlocks.dug(level, at.above(2));      // [moat470] a player's shaft, or a moat
+        if (deep >= 5 && min4 >= y + 1 && !theirs) return new Spot(Kind.HOLE, at, (min4 - y) + " deep");
         if (street && min4 >= y + 1) return new Spot(Kind.ROAD, at, "a pothole");
         // [tidy6] A dent a block deep in the open ground (a block taken for a folk's tower, a turf cut and not put back):
         // the ground round it all a block and more higher, but for two of its corners at most.
@@ -650,6 +651,12 @@ public final class Eyesores {
             int up = 0;
             for (int ox = -1; ox <= 1; ox++) for (int oz = -1; oz <= 1; oz++) if ((ox != 0 || oz != 0) && top(level, x + ox, z + oz) >= y + 1) up++;
             if (up >= 6 && !st.is(Blocks.FARMLAND) && !st.is(Blocks.DIRT_PATH)) return new Spot(Kind.HOLE, at, "a dent, 1 deep");
+        }
+        // [gap470] The strip left between two grounds built up on either side of it.
+        if (!street && !theirs && (bare(st) || st.is(Blocks.GRASS_BLOCK) || st.is(Blocks.PODZOL) || st.is(Blocks.SAND)) && max4 >= y + 2
+                && Villages.nearest(level, at, Villages.VILLAGE_RANGE + TownPlan.PERIOD) instanceof Villages.Village gv) {
+            int to = gapTo(level, gv, at);
+            if (to > y) return new Spot(Kind.GAP, at, (to - y) + " deep");
         }
         // [tidy6] A way worn into the mud beside a street or a path: feet cut across the corner and churned it.
         if (!street && (st.is(Blocks.MUD) || st.is(Blocks.COARSE_DIRT)) && above.isAir()) {
@@ -672,6 +679,86 @@ public final class Eyesores {
             if (grass >= 3) return new Spot(Kind.SCAR, at, name(st) + " in the turf");
         }
         return null;
+    }
+
+    /** [gap470] The widest strip between two raised grounds that is a gap to be filled, and not a piece of low ground; and the deepest. */
+    static final int GAP_WIDE = 3, GAP_DEEP = 8;
+
+    /**
+     * [gap470] The ground at the bottom of a strip one to three wide, with ground two and more higher on both sides of it: how high it is to be filled (the
+     * lower of the two sides, and never over a building's own doorstep). Integer.MIN_VALUE if it is none.
+     *
+     * <p>A lot is built up level, and a street carried over low ground on a bank, each by itself; what lay between a house and its street was nobody's. In
+     * Ashacre, built along a shore, the main street ran between two trenches of bare rock three and four deep and thirty long, and by the smeltery was a pit
+     * five deep that nobody who stepped in it could climb out of. A hole was only ever looked for a block wide.
+     *
+     * <p>Not a flight of steps, nor a street or a way, nor the cutting a door is come at by.
+     */
+    static int gapTo(ServerLevel level, Villages.Village v, BlockPos at) {
+        int y = at.getY(), want = Integer.MIN_VALUE, same = 0;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            int a = top(level, at.getX() + d.getStepX(), at.getZ() + d.getStepZ()), b = top(level, at.getX() - d.getStepX(), at.getZ() - d.getStepZ());
+            if (a == y + 1 && b == y - 1) return Integer.MIN_VALUE;            // steps down through it
+            if (a == y) same++;
+        }
+        for (BlockPos p : BlockPos.betweenClosed(at.offset(-3, 0, -3), at.offset(3, 2, 3))) {           // somebody's steps, and the foot of them
+            BlockState st = level.getBlockState(p);
+            if (st.is(BlockTags.STAIRS) && level.getBlockState(p.above()).isAir() && level.canSeeSky(p.above())) return Integer.MIN_VALUE;
+        }
+        for (Direction d : new Direction[]{ Direction.EAST, Direction.SOUTH }) {
+            int[] one = bank(level, v, at, d), two = bank(level, v, at, d.getOpposite());
+            if (one == null || two == null || one[0] + two[0] - 1 > GAP_WIDE) continue;
+            int h = Math.min(one[1], two[1]);
+            want = want == Integer.MIN_VALUE ? h : Math.min(want, h);
+        }
+        if (want < y + 2 || same == 0 && want > y + 4) return Integer.MIN_VALUE;
+        int dx = at.getX() - v.centre().getX(), dz = at.getZ() - v.centre().getZ();
+        if (Layouts.way(v.id(), dx, dz)) return Integer.MIN_VALUE;
+        for (Ledger.Building b : Ledger.buildings(v.id())) {
+            if (b.anchor().distSqr(at) > 20 * 20) continue;
+            for (DoorWays.Door door : DoorWays.doorsOf(level, b)) {
+                if (Math.abs(door.pos().getY() - (y + 1)) > 1) continue;
+                if (Math.max(Math.abs(door.pos().getX() - at.getX()), Math.abs(door.pos().getZ() - at.getZ())) <= 3) return Integer.MIN_VALUE;
+                List<BlockPos> way = DoorWays.pathTo(v, door);
+                if (way != null) for (BlockPos p : way) if (Math.max(Math.abs(p.getX() - at.getX()), Math.abs(p.getZ() - at.getZ())) <= 1) return Integer.MIN_VALUE;
+            }
+        }
+        return want;
+    }
+
+    /** The bank on this side of a low place: {how far off, its top}. Null if there is none two high within the widest gap. */
+    @Nullable
+    private static int[] bank(ServerLevel level, Villages.Village v, BlockPos at, Direction d) {
+        for (int k = 1; k <= GAP_WIDE; k++) {
+            BlockPos foot = at.relative(d, k);
+            if (!Arrived.at(level, foot) || !level.getFluidState(foot.above()).isEmpty()) return null;
+            // The footing of one of the town's buildings, up to its floor; anywhere else the ground itself, and nothing anybody built: not the two walls of
+            // an alley between houses going up.
+            int floor = Integer.MAX_VALUE;
+            for (Ledger.Building b : Ledger.buildings(v.id())) {
+                int[] half = TownLife.fittings(b).half();
+                int r = Math.max(half[0], half[1]) + 1;
+                if (Math.abs(foot.getX() - b.anchor().getX()) <= r && Math.abs(foot.getZ() - b.anchor().getZ()) <= r) floor = Math.min(floor, b.anchor().getY() - 1);
+            }
+            int up = 0;
+            while (up < GAP_DEEP && foot.getY() + up + 1 <= floor && earthen(level, foot.above(up + 1), floor != Integer.MAX_VALUE)) up++;
+            if (up == 0) {
+                if (level.getBlockState(foot.above()).isSolidRender(level, foot.above())) return null;
+                continue;
+            }
+            for (int h = 1; h <= up; h++) if (PlayerBlocks.placed(level, foot.above(h))) return null;      // a wall of somebody's own
+            int to = at.getY() + up;
+            return to >= at.getY() + 2 ? new int[]{ k, to } : null;
+        }
+        return null;
+    }
+
+    /** Ground, or (in a building's footing) what that is made of: not a fence, a plant, a wall or a thing stood there. */
+    private static boolean earthen(ServerLevel level, BlockPos p, boolean footing) {
+        BlockState st = level.getBlockState(p);
+        if (st.is(BlockTags.DIRT) || st.is(Blocks.DIRT_PATH) || st.is(Blocks.FARMLAND) || st.is(BlockTags.BASE_STONE_OVERWORLD) || st.is(BlockTags.SAND)
+            || st.is(Blocks.GRAVEL) || st.is(Blocks.CLAY) || st.is(Blocks.SANDSTONE) || st.is(BlockTags.TERRACOTTA)) return true;
+        return footing && st.isSolidRender(level, p) && !(st.getBlock() instanceof LeavesBlock);
     }
 
     /** Earth and rock as a cut or a folk's tower leaves it: what a pillar or a stray block is made of. */
@@ -736,6 +823,7 @@ public final class Eyesores {
             case STRAY -> s.note().contains("air") ? "a night shelter's roof, a tower's top or a bridge's end left hanging"
                 : "a block set down and left (a folk's tower's foot, a builder's spare)";
             case HOLE -> "dug and left open (a miner's pit, a cut of the ground, a block taken for a tower)";
+            case GAP -> "a lot and a street (or two lots) built up on either side, and nobody's job to fill what was left between";
             case ROAD -> "a block of the street taken up and not put back";
             case WORN -> "feet cutting across beside a street or a path, the ground churned";
             case TREE -> "a wild tree that stood there before the street did, and the pavers went round it";

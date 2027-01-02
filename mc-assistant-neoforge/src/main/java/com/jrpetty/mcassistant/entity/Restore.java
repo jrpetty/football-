@@ -475,6 +475,7 @@ public final class Restore {
         QUEUE.clear();
         SURVEYED.clear();
         RESTING.clear();
+        NONE.clear();
         BETWEEN.clear();
         TOLD.clear();
         EMPTY_WINDOWS.clear();
@@ -971,6 +972,30 @@ public final class Restore {
             || want.part() == BuildGoal.Part.BLOCK && (Homes.isHome(j.building.structure()) || Villages.isHome(j.building.structure())));
     }
 
+    /** [plenty470] So much timber, or so much rough stone, in the stores is plenty. */
+    static final int PLENTY = 512;
+
+    /**
+     * [plenty470] A block of a public building's walls or roof, in a town that owes too much to buy any for it today: out of the town's own timber or stone
+     * all the same, if the stores are full of it. (Ashacre owed its market twenty thousand, and its meeting hall stood for weeks with no posts
+     * and no wall under its windows, across the street from two and a half thousand logs.)
+     */
+    @Nullable
+    private static BlockState outOfPlenty(ServerLevel level, Villages.Village v, BuildGoal.Placement want, Map<String, Block> look, Direction facing, BlockPos at) {
+        boolean wood = Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.LOGS)) >= PLENTY;
+        boolean stone = Market.stock(level, v.id(), BuildGoal::isRoughStone) >= PLENTY;
+        if (!wood && !stone) return null;
+        BlockState got = TownBudget.earning(() -> fromStores(level, v, want, look, facing, at));
+        if (got == null) return null;
+        boolean timber = got.is(net.minecraft.tags.BlockTags.LOGS) || got.is(net.minecraft.tags.BlockTags.PLANKS) || got.is(net.minecraft.tags.BlockTags.WOODEN_STAIRS)
+            || got.is(net.minecraft.tags.BlockTags.WOODEN_SLABS) || got.is(net.minecraft.tags.BlockTags.WOODEN_FENCES);
+        boolean rock = BuildGoal.isRoughStone(new ItemStack(got.getBlock())) || got.is(net.minecraft.tags.BlockTags.STONE_BRICKS) || got.is(Blocks.COBBLESTONE_SLAB)
+            || got.is(Blocks.COBBLESTONE_STAIRS) || got.is(Blocks.STONE_BRICK_SLAB) || got.is(Blocks.STONE_BRICK_STAIRS);
+        if (wood && timber || stone && rock) return got;
+        giveBack(level, v, got);
+        return null;
+    }
+
     private static boolean finishing(BuildGoal.Placement p) {
         return p.part() == BuildGoal.Part.LANTERN || p.part() == BuildGoal.Part.TORCH || p.part() == BuildGoal.Part.FLOWER
             || p.part() == BuildGoal.Part.CARPET || p.part() == BuildGoal.Part.BELL || p.part() == BuildGoal.Part.WATER;
@@ -1004,6 +1029,9 @@ public final class Restore {
             if (until != null && gt < until && until - gt <= NONE_FOR) return 0;
             put = owed(j, want) ? TownBudget.earning(() -> fromStores(level, v, want, look, j.building.facing(), at))
                 : fromStores(level, v, want, look, j.building.facing(), at);
+            if (put == null && j.reason == Reason.REPAIR && want.part() == BuildGoal.Part.BLOCK && !owed(j, want)) {
+                put = outOfPlenty(level, v, want, look, j.building.facing(), at);
+            }
             if (put == null) {
                 none.put(kind, gt + NONE_FOR);
                 return 0;

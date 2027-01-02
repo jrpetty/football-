@@ -172,27 +172,42 @@ public final class SiteWork {
 
     /**
      * The ground a column of the square's wall stands on: the first cell over the world's own earth and rock, down through
-     * the wall's own courses, the town's paving and what grows (at most a score down). The wall used to be stood on the
+     * the wall's own courses, the town's paving and what grows (at most two score down). The wall used to be stood on the
      * top of whatever was there, and a wall it had begun before was the top: each time its builders came back to finish
      * it, its columns went up on top of the courses already laid, and the square's wall grew into towers forty high.
      * Water is the top of a column (its wall stands on a footing up from the bed: BuildGoal.wetBed); anything else built
      * stops the look where it is, so the gate and the fit see it.
+     *
+     * <p>[tower470] Where it is: the cell over that thing, and not the top of all that stands on it. The town's notice board stood on the line of Ashacre's
+     * wall, a log somebody had filled the ground with in another place, a footing in the lake in a third: the wall on top of each was taken for the top of
+     * somebody's building, and the mender laid one more wall on it every two minutes, twenty-five high.
      */
     public static int wallGround(Level level, int x, int z) {
         int made = TownPlain.ringGround(level, x, z);                          // [seen415] the ground the town itself made level
         if (made != Integer.MIN_VALUE) return made;
         int top = com.jrpetty.mcassistant.entity.goal.BuildGoal.groundTop(level, x, z);
         int y = top;
-        for (int i = 0; i < 20; i++) {
+        for (int i = 0; i < 48; i++) {
             BlockState below = level.getBlockState(new BlockPos(x, y - 1, z));
             if (!below.getFluidState().isEmpty()) return y;
             if (proud(level, x, y - 1, z, below)) { y--; continue; }            // [seen415] a course of it patched in rough stone or boards
-            if (Terraform.earth(below) && !townPaving(level, new BlockPos(x, y - 1, z), below)) return y;
+            if (Terraform.earth(below) && !townPaving(level, new BlockPos(x, y - 1, z), below)) return overWater(level, x, y, z);
             if (below.isAir() || below.canBeReplaced() || below.is(BlockTags.LEAVES) || wallStuff(below)
                     || townPaving(level, new BlockPos(x, y - 1, z), below)) { y--; continue; }
-            return top;                                              // somebody's building: as it stands
+            return y;                                                // somebody's building, a board, a log: over that, not over what was laid on it
         }
         return top;
+    }
+
+    /** [tower470] The ground of a column whose footing stands in water: over the water, on its footing, and not on the bed the footing goes down to. */
+    private static int overWater(Level level, int x, int y, int z) {
+        for (int h = y + 6; h >= y; h--) {
+            if (!wallStuff(level.getBlockState(new BlockPos(x, h, z)))) continue;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                if (level.getFluidState(new BlockPos(x + d.getStepX(), h, z + d.getStepZ())).is(net.minecraft.tags.FluidTags.WATER)) return h + 1;
+            }
+        }
+        return y;
     }
 
     /**

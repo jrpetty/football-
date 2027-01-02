@@ -76,6 +76,8 @@ public final class Fuel {
 
     /** [burn464] The logs never touched for it, and the most of a day's share: a log for every three of the town, between these. */
     static final int BURN_KEEP = 128, BURN_LEAST = 16, BURN_MOST = 128;
+    /** [light470] The logs a day for the lights alone, and the torches in the stores that will do. */
+    static final int LIGHTS_LOGS = 16, LIGHTS_TORCHES = 16;
     /** {day, logs burnt of the builders' that day} by town. */
     private static final java.util.Map<UUID, long[]> BURNT = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -84,6 +86,9 @@ public final class Fuel {
      * spare (then it comes out of that), or the stores have their floor of coal; else, with iron lying raw for want of a fire, a small share a day.
      * (Fernshaw, three hundred and twenty-six folk: its coal levels dug to the edge of their ground, not a lump in the stores, two hundred iron a day
      * out of the mine and thirty-nine of it smelted. Charcoal came only of logs past half the timber its houses wanted, and it never had as many.)
+     *
+     * <p>[light470] And with no iron waiting, a few a day for the lights, while the stores are out of torches. (Ashacre, three hundred and nine folk: two
+     * coal and two and a half thousand logs, two hundred lamps and windows dark for want of a torch, and a hand sent every morning to light a street with nothing.)
      */
     static int burnersShare(ServerLevel level, @Nullable UUID village) {
         if (village == null || Villages.ageOf(village) == Villages.Age.WOOD || !low(level, village)) return 0;
@@ -94,12 +99,14 @@ public final class Fuel {
         if (left <= 0) return 0;
         left = Math.min(left, Market.stock(level, village, SmelterFuel.LOGS) - BURN_KEEP);
         if (left <= 0) return 0;
-        if (Market.stock(level, village, s -> s.is(net.minecraft.world.item.Items.IRON_INGOT)) >= com.jrpetty.mcassistant.village.VillageMath.ironWanted(folk)) return 0;
+        int lights = Market.stock(level, village, s -> s.is(net.minecraft.world.item.Items.TORCH)) >= LIGHTS_TORCHES ? 0
+            : Math.max(0, Math.min(left, LIGHTS_LOGS - (b == null || b[0] != day ? 0 : (int) b[1])));
+        if (Market.stock(level, village, s -> s.is(net.minecraft.world.item.Items.IRON_INGOT)) >= com.jrpetty.mcassistant.village.VillageMath.ironWanted(folk)) return lights;
         int raw = Market.stock(level, village, SmelterFuel.IRON_ORE);
         if (raw < 8) for (AssistantEntity a : Villages.folkOf(village)) {
             if (a instanceof VillageFolkEntity f && f.stationTask() == AssistantEntity.StationTask.SMELT) raw += f.countCarried(SmelterFuel.IRON_ORE);
         }
-        return raw >= 8 ? left : 0;
+        return raw >= 8 ? left : lights;
     }
 
     /** [burn464] So many of the builders' logs gone to the charcoal burners today. */

@@ -598,6 +598,23 @@ public class DiverGameTests {
             helper.assertTrue(!nextKelp && nextCoal, "with no kelp blocks in the stores the furnaces burn coal again");
             helper.assertTrue(plain.ok() && (plain.burnt.containsKey(Items.COAL) || plain.burnt.containsKey(Items.CHARCOAL)),
                 "and the bench's firing coal: " + plain.burnt);
+
+            // [light470] The coal down to what is kept for the smelters, and spare wood in the stores: the bench burns wood.
+            int over = stock(level, id, Items.COAL) - 6;
+            for (int i = 0; i < t.store().getContainerSize() && over > 0; i++) {
+                ItemStack st = t.store().getItem(i);
+                if (!st.is(Items.COAL)) continue;
+                int off = Math.min(over, st.getCount());
+                st.shrink(off);
+                over -= off;
+            }
+            for (int k = 0, i = 0; k < 6 && i < t.store().getContainerSize(); i++) if (t.store().getItem(i).isEmpty()) { t.store().setItem(i, new ItemStack(Items.OAK_PLANKS, 64)); k++; }
+            Villages.forgetStock();
+            FuelBook.forget(id);
+            Bench.Plan wood = Bench.plan(level, v, Items.COOKED_BEEF, 1, Bench.handOf(level, v, null, null));
+            Kit.log("dv04 six coal in the stores and planks to spare: ok " + wood.ok() + ", the bench burns " + wood.burnt);
+            helper.assertTrue(wood.ok() && !wood.burnt.isEmpty() && !wood.burnt.containsKey(Items.COAL) && !wood.burnt.containsKey(Items.CHARCOAL),
+                "the last of the coal left for the smelters, and wood burnt: " + wood.burnt);
             helper.succeed();
         });
     }

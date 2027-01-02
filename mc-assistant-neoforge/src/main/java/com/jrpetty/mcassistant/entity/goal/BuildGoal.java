@@ -815,7 +815,7 @@ public class BuildGoal extends Goal {
         if (!level.getFluidState(top).is(net.minecraft.tags.FluidTags.WATER)) return Integer.MIN_VALUE;
         for (int dy = 0; dy <= 4; dy++) {
             BlockState st = level.getBlockState(new BlockPos(x, g + dy, z));
-            if (!st.isAir() && !(soft(st) && st.getFluidState().isEmpty())) return Integer.MIN_VALUE;
+            if (!st.isAir() && !(soft(st) && st.getFluidState().isEmpty()) && !com.jrpetty.mcassistant.entity.SiteWork.wallStuff(st)) return Integer.MIN_VALUE;   // [tower470] its own courses are no reason
         }
         int y = g - 1;
         while (y > g - 7 && level.getFluidState(new BlockPos(x, y - 1, z)).is(net.minecraft.tags.FluidTags.WATER)) y--;

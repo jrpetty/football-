@@ -464,6 +464,15 @@ public final class Bench {
             return kinds.computeIfAbsent(ing, Bench::kinds);
         }
 
+        /** [light470] The town it is made in, and is its coal kept for the smelters (asked once, and only if there is a fire to light)? */
+        @Nullable java.util.UUID village;
+        private Boolean kept;
+
+        boolean coalKept() {
+            if (kept == null) kept = village != null && Fuel.keptForSmelting(level, village);
+            return kept;
+        }
+
         int looks;
         @Nullable Item missing;
         int missingCount;
@@ -506,6 +515,7 @@ public final class Bench {
         Map<Item, Integer> held = held(level, v.id());
         Map<Item, String> why = new HashMap<>();
         Ctx c = new Ctx(level, hand, held, why);
+        c.village = v.id();
         State s = new State(free(level, v, held, why), hand);
         if (!Craftsmanship.canMake(hand.skill(), target)) {
             return new Plan(target, 0, List.of(), Map.of(), Map.of(), List.of(), "the hand for it",
@@ -534,6 +544,7 @@ public final class Bench {
         Map<Item, Integer> held = held(level, v.id());
         Map<Item, String> why = new HashMap<>();
         Ctx c = new Ctx(level, hand, held, why);
+        c.village = v.id();
         State s = new State(free(level, v, held, why), hand);
         for (Want w : wants) {
             if (!need(c, s, w.what(), w.kinds(), w.count(), 0, new HashSet<>(), false, w.words())) {
@@ -739,6 +750,9 @@ public final class Bench {
         boolean kelp = s.free.get(Items.DRIED_KELP_BLOCK) > 0;
         List<Predicate<ItemStack>> kinds = kelp
             ? List.of(x -> x.is(Items.DRIED_KELP_BLOCK), x -> x.is(ItemTags.PLANKS), x -> x.is(ItemTags.LOGS))
+            // [light470] The same while the coal is kept for the smelters: wood first. (A watering can was the last of a city's charcoal.)
+            : c.coalKept()
+                ? List.of(x -> x.is(ItemTags.PLANKS), x -> x.is(ItemTags.LOGS), x -> x.is(Items.CHARCOAL) || x.is(Items.COAL))
             : List.of(x -> x.is(Items.CHARCOAL) || x.is(Items.COAL), x -> x.is(ItemTags.PLANKS), x -> x.is(ItemTags.LOGS));
         for (Predicate<ItemStack> kind : kinds) {
             for (Item it : c.willDo(kind)) {

@@ -552,6 +552,44 @@ public final class Homes {
     }
 
     /**
+     * [bed470] Two with the one bed: whoever lives in the house it stands in keeps it, else whoever lies in it, and the other looks for one while there
+     * is still an evening to look in. Returns how many were let go.
+     *
+     * <p>A bed is asked after among the folk who are about (claimedByCrewmate), and one off in ground that is not loaded, a hunter or a cave team, is not
+     * asked. They come home to a bed somebody has taken in good faith, neither of them knowing it till one finds the other in it at night, and so again
+     * the next night: Greenveld had five such, and Ashacre's Quince one of them with a folk of the next town.
+     */
+    static int oneBedEach(ServerLevel level, Villages.Village v) {
+        Map<BlockPos, VillageFolkEntity> whose = new java.util.HashMap<>();
+        int n = 0;
+        for (Villages.Village o : Villages.every()) {
+            if (!o.dim().equals(level.dimension()) || !o.id().equals(v.id()) && o.centre().distSqr(v.centre()) > 4.0 * TOWN_OUT * TOWN_OUT) continue;
+            for (AssistantEntity a : Villages.folkOf(o.id())) {
+                if (!(a instanceof VillageFolkEntity f) || !f.isAlive() || f.bedPos() == null) continue;
+                BlockPos bed = f.bedPos();
+                VillageFolkEntity had = whose.putIfAbsent(bed, f);
+                if (had == null || had == f) continue;
+                VillageFolkEntity keeps = right(f, bed) > right(had, bed) ? f : had, goes = keeps == f ? had : f;
+                whose.put(bed, keeps);
+                if (goes.isSleeping()) continue;                          // (nobody is turned out of bed for it)
+                goes.forgetBed();
+                n++;
+                LOG.info("[MCA-ONEBED] {} of {} and {} of {} both had the bed at {}: it is {}'s", had.displayNameCap(), Villages.name(had.ownerId()),
+                    f.displayNameCap(), Villages.name(f.ownerId()), bed.toShortString(), keeps.displayNameCap());
+            }
+        }
+        return n;
+    }
+
+    /** What right one has to a bed two call their own. */
+    private static int right(VillageFolkEntity f, BlockPos bed) {
+        Home at = homeAt(f.ownerId(), bed);
+        return (at != null && at.members.contains(f.getUUID()) ? 4 : 0) + (f.isSleeping() ? 2 : 0) + (at != null ? 1 : 0);
+    }
+
+    public static int oneBedEachForTests(ServerLevel level, UUID village) { return oneBedEach(level, Villages.get(village)); }
+
+    /**
      * Folk of a house with no bed in it while theirs at home stands free take it, there and then: one
      * sleeping out (lodging in another's spare bed, since there was none for them at home when they
      * looked), which frees the spare one; one just moved in, who used to have no bed at all till its first
@@ -719,6 +757,7 @@ public final class Homes {
             for (UUID m : out) { VillageFolkEntity f = loaded(id, m); if (f != null) f.forgetBed(); }
         }
         for (Home h : homes.values()) childBeds(level, v, h, day);
+        oneBedEach(level, v);                          // [bed470] no two to one bed
         // Anybody with a bed free at home and none there: it is theirs now (and a spare bed out is free again).
         for (Home h : homes.values()) comeHome(level, id, h);
         takeIn(level, v, folk, day);                   // [lodge92] folk in tents under a neighbour's roof, where there is a bed to spare

@@ -828,6 +828,67 @@ public class TidyGameTests {
     }
 
     /**
+     * tdy21: [gap470] Two grounds built up three high with a strip two wide between them, twelve long: found, and filled up level, turf on top. A flight of
+     * steps between two banks is left alone, and so is low ground five wide.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 3600, batch = "tdy21_the_gap_by_the_street")
+    public static void tdy21_the_gap_by_the_street(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3902000;
+        Kit.hold(level, x, Z, 64);
+        Kit.prepare(level, x, Z, 64);
+        BlockPos heart = Kit.surface(level, x, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        helper.assertTrue(f != null, "a village");
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.HAUL);
+        Villages.Village v = Villages.get(f.ownerId());
+        stores(level, heart, 2, new ItemStack(Items.DIRT, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.DIRT, 64), new ItemStack(Items.BREAD, 16));
+        // The gap (x 22-23), the steps (x 32-33) and the low ground (x 42-46), each between banks three high, in the lots between two streets.
+        BlockPos g = ground(level, heart, 17, 17);
+        for (int dz = 0; dz < 11; dz++) for (int dx = 0; dx <= 36; dx++) {
+            int wx = 17 + dx;
+            boolean steps = wx == 32 || wx == 33, low = steps || wx == 22 || wx == 23 || wx == 27 || wx == 28 || wx >= 42 && wx <= 46;
+            int high = low ? (steps ? Math.max(0, Math.min(3, dz - 2)) : 0) : 3;
+            if (wx == 27 || wx == 28) for (int h = 1; h <= 3; h++) com.jrpetty.mcassistant.entity.PlayerBlocks.digForTests(level, g.offset(dx, h, dz));
+            for (int h = 1; h <= high; h++) {
+                level.setBlock(g.offset(dx, h, dz), (steps && h == high && dz < 6 ? Blocks.COBBLESTONE_STAIRS.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.SOUTH) : h == high ? Blocks.GRASS_BLOCK.defaultBlockState()
+                    : Blocks.DIRT.defaultBlockState()), 2 | 16);
+            }
+        }
+        // And an alley two wide between two walls going up (x 50 and 53).
+        for (int dz = 0; dz < 11; dz++) for (int wx : new int[]{ 50, 53 }) for (int h = 4; h <= 6; h++) level.setBlock(g.offset(wx - 17, h, dz), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16);
+        Eyesores.Walk w = Eyesores.walkNow(level, v);
+        java.util.List<Eyesores.Spot> gaps = w.spots.stream().filter(sp -> sp.kind() == Eyesores.Kind.GAP).toList();
+        java.util.Set<Integer> at = new java.util.TreeSet<>();
+        for (Eyesores.Spot s : gaps) at.add(s.pos().getX() - heart.getX());
+        Kit.log("tdy21 gaps: " + gaps.size() + " at x " + at + ", e.g. " + (gaps.isEmpty() ? "-" : gaps.get(0)));
+        helper.assertTrue(gaps.stream().filter(s -> s.pos().getX() - heart.getX() == 22 || s.pos().getX() - heart.getX() == 23).count() == 22, "the whole of the strip: " + gaps.size());
+        helper.assertTrue(at.stream().noneMatch(k -> k >= 42 && k <= 46), "not the low ground: " + at);
+        helper.assertTrue(at.stream().noneMatch(k -> k >= 47), "nor an alley between two walls: " + at);
+        helper.assertTrue(at.stream().noneMatch(k -> k == 27 || k == 28), "nor a moat a player dug: " + at);
+        helper.assertTrue(at.stream().noneMatch(k -> k == 32 || k == 33), "nor the steps, and the foot of them: " + at);
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t % 20 != 0) return;
+            Tidy.tickForTests(level, v);
+            if (t % 100 == 0) Eyesores.walkNow(level, v);
+            int full = 0, turf = 0;
+            for (int dz = 0; dz < 11; dz++) for (int dx = 5; dx <= 6; dx++) {
+                if (!level.getBlockState(g.offset(dx, 3, dz)).isAir() && level.getBlockState(g.offset(dx, 4, dz)).isAir()) full++;
+                if (level.getBlockState(g.offset(dx, 3, dz)).is(Blocks.GRASS_BLOCK)) turf++;
+            }
+            if (t % 400 == 0) Kit.log("tdy21 by tick " + t + ": " + full + " of 22 filled, " + turf + " of them turf");
+            if (full < 22) return;
+            Kit.log("tdy21 filled by tick " + t + ", " + turf + " of them turf");
+            helper.assertTrue(turf == 22, "grass on top: " + turf);
+            helper.succeed();
+        });
+    }
+
+    /**
      * [road461] A wild tree in the middle of the avenue, the street laid up to it on every side: seen to be in the way, felled whole and its wood put by.
      * The same tree off the street is left standing, and so is one in the road that the town set there itself.
      */
