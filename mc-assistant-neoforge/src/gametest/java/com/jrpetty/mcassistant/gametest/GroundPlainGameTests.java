@@ -827,6 +827,82 @@ public class GroundPlainGameTests {
         });
     }
 
+    /**
+     * [pool482] A town whose square has a sinkhole in it, sheer, twenty deep with water from six down: roofed over with earth out from its rim, the
+     * square level all over, and the water still down there. (It was left open, ten blocks down from the paving, with a footbridge over it.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "gp18_sinkhole")
+    public static void gp18_sinkhole(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = 9948000, z = 90000;
+        Kit.reset(level);
+        level.setDayTime(1000);
+        Founding.resetForTests(level.getServer());
+        Kit.hold(level, x, z, 116);
+        Kit.prepare(level, x, z, 116);
+        int y = Kit.surface(level, x, z).getY() + 24;
+        UUID[] town = { null };
+        int[] stage = { 0 }, lv = { 0 };
+        long[] since = { 0 };
+        BlockPos heart = new BlockPos(x, y, z);
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (stage[0] == 0) {
+                if (now < 5) return;
+                com.jrpetty.mcassistant.entity.BridgeStage.flat(level, x - 100, x + 100, z - 100, z + 100, y);
+                com.jrpetty.mcassistant.entity.BridgeStage.box(level, x + 1, x + 12, y - 23, y - 5, z - 11, z + 5, Blocks.STONE.defaultBlockState());
+                for (int dx = 3; dx <= 10; dx++) for (int dz = -9; dz <= 3; dz++) for (int k = 1; k <= 20; k++) {
+                    level.setBlock(new BlockPos(x + dx, y - k, z + dz), (k <= 6 ? Blocks.AIR : Blocks.WATER).defaultBlockState(), 2);
+                }
+                Villages.Village v = com.jrpetty.mcassistant.entity.BridgeStage.town(level, x, z, y, 5);
+                if (v == null) { helper.fail("a town"); return; }
+                town[0] = v.id();
+                TownJobs.instantForTests(true);
+                level.setBlock(heart, Blocks.CHEST.defaultBlockState(), 3);
+                com.jrpetty.mcassistant.entity.ZoneChests.mark(level, heart);
+                if (level.getBlockEntity(heart) instanceof net.minecraft.world.Container box) {
+                    for (int i = 0; i < 27; i++) box.setItem(i, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 64));
+                }
+                com.jrpetty.mcassistant.entity.Founding.levelExisting(level, v, null);
+                stage[0] = 1;
+                return;
+            }
+            if (!TownPlain.has(town[0]) || !TownPlain.finished(town[0])) {
+                if (now > 5500) { TownJobs.instantForTests(false); helper.fail("the plain not done: " + TownPlain.status(town[0])); }
+                return;
+            }
+            TownJobs.instantForTests(false);
+            lv[0] = TownPlain.level(town[0]);
+            int[] off = offLevel(level, x, z, lv[0]);
+            int wet = stage[0] == 2 ? 2 : 0, roof = 0;                            // (the two posts left standing in it, under the roof)
+            for (int dx = 3; dx <= 10; dx++) for (int dz = -9; dz <= 3; dz++) {
+                if (!level.getFluidState(new BlockPos(x + dx, y - 12, z + dz)).isEmpty()) wet++;
+                for (int k = 1; k <= 6; k++) if (!level.getBlockState(new BlockPos(x + dx, y - k, z + dz)).isAir()) roof++;
+            }
+            Kit.log("[VT] gp18 the plain at " + lv[0] + ": " + off[0] + " columns of the square off it, the worst by " + off[1] + "; over the pool's 104 columns " + roof
+                + " blocks of earth, water under " + wet + "; " + TownPlain.status(town[0]));
+            Kit.Expect expect = new Kit.Expect();
+            expect.that(off[0] == 0, "the square level all over: " + off[0] + " columns off it, the worst by " + off[1]);
+            expect.that(wet == 104, "the water left down there: " + wet + " of 104");
+            expect.that(roof >= 200 && roof <= 320, "a roof over it, not a hole filled to the top: " + roof + " blocks");
+            if (!expect.clean()) { helper.fail(expect.summary()); return; }
+            if (stage[0] == 2) { helper.succeed(); return; }
+            // The same hole in a plain planned round it, open again, and a footbridge over it on two posts, a furnace on that:
+            stage[0] = 2;
+            for (int dx = 3; dx <= 10; dx++) for (int dz = -9; dz <= 3; dz++) {
+                TownPlain.leftForTests(town[0], x + dx, z + dz);
+                for (int k = 1; k <= 20; k++) level.setBlock(new BlockPos(x + dx, y - k, z + dz), (k <= 6 ? Blocks.AIR : Blocks.WATER).defaultBlockState(), 2);
+            }
+            for (int dz = -11; dz <= 5; dz++) for (int dx = 5; dx <= 7; dx++) level.setBlock(new BlockPos(x + dx, y - 1, z + dz), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2);
+            for (int k = 2; k <= 22; k++) for (int dx = 5; dx <= 7; dx += 2) level.setBlock(new BlockPos(x + dx, y - k, z - 3), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(x + 5, y, z - 4), Blocks.FURNACE.defaultBlockState(), 3);
+            TownJobs.instantForTests(true);
+            int again = TownPlain.recheckForTests(level, town[0]);
+            Kit.log("[VT] gp18 the hole open again, bridged: " + again + " columns taken up");
+            if (again <= 0) helper.fail("the open pool looked at again: nothing of it taken up");
+        });
+    }
+
     /** How many columns of the square have their ground off this level, and the worst of them. */
     private static int[] offLevel(ServerLevel level, int x, int z, int lv) {
         int n = 0, worst = 0;

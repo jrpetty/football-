@@ -659,6 +659,7 @@ public final class TownPlain extends SavedData {
         Villages.Village v = Villages.get(p.village);
         if (v == null || v.centre().getX() != p.hx || v.centre().getZ() != p.hz) return false;
         int r = TownPlan.PLAZA - 1;
+        java.util.Set<Integer> pools = pools(level, v, p, r);
         java.util.List<int[]> theirs = new java.util.ArrayList<>(), off = new java.util.ArrayList<>();
         java.util.List<String> why = new java.util.ArrayList<>();
         for (int dx = -r; dx <= r; dx++) {
@@ -666,7 +667,7 @@ public final class TownPlain extends SavedData {
                 int i = p.index(p.hx + dx, p.hz + dz);
                 if (i < 0 || p.want[i] == 0) continue;
                 if (level.getChunkSource().getChunkNow(p.x(i) >> 4, p.z(i) >> 4) == null) return false;
-                String whose = p.want[i] == NONE ? whose(level, v, p, i) : "";
+                String whose = p.want[i] == NONE && !pools.contains(i) ? whose(level, v, p, i) : "";
                 if (!whose.isEmpty()) {
                     theirs.add(new int[]{ dx, dz });
                     if (why.size() < 4) why.add(p.x(i) + "," + p.z(i) + " " + whose);
@@ -691,6 +692,125 @@ public final class TownPlain extends SavedData {
         }
         LOG.info("[MCA-PLAIN] {}: {} columns of the square planned off the level: the square is to be level all over", Villages.name(p.village), made);
         return true;
+    }
+
+    /**
+     * [pool482] The columns of every pool lying wholly in the town's level ground and reaching into its square, however deep: a sinkhole into a flooded
+     * cave, ten blocks down from the paving to the water, stood open in the middle of a new town's square for good, a footbridge over it. Not one that
+     * runs out of the level ground (a river, the sea), nor one somebody made or built in.
+     */
+    private static java.util.Set<Integer> pools(ServerLevel level, Villages.Village v, Plan p, int r) {
+        java.util.Set<Integer> out = new java.util.HashSet<>(), seen = new java.util.HashSet<>();
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                int from = p.index(p.hx + dx, p.hz + dz);
+                if (from < 0 || p.want[from] != NONE || seen.contains(from) || !pool(level, p, from)) continue;
+                java.util.List<Integer> cells = new java.util.ArrayList<>();
+                java.util.ArrayDeque<Integer> todo = new java.util.ArrayDeque<>();
+                boolean shut = true;
+                todo.add(from);
+                seen.add(from);
+                while (!todo.isEmpty()) {
+                    int i = todo.poll();
+                    cells.add(i);
+                    BlockPos top = new BlockPos(p.x(i), Terraform.groundY(level, p.x(i), p.z(i)), p.z(i));
+                    if (!p.core(i) || cells.size() > FoundingPlan.SQUARE_POOL || PlayerBlocks.placed(level, top) || TownBlocks.buildingAt(level, v, top) != null) { shut = false; break; }
+                    for (Direction d : Direction.Plane.HORIZONTAL) {
+                        int j = p.index(top.getX() + d.getStepX(), top.getZ() + d.getStepZ());
+                        if (j < 0 || level.getChunkSource().getChunkNow(p.x(j) >> 4, p.z(j) >> 4) == null) { shut = false; break; }
+                        if (seen.contains(j)) continue;
+                        if (pool(level, p, j)) { seen.add(j); todo.add(j); }
+                        else if (pile(level, v, p, j)) { seen.add(j); cells.add(j); }
+                    }
+                    if (!shut) break;
+                }
+                if (shut) out.addAll(cells);
+            }
+        }
+        return out;
+    }
+
+    /** [pool482] Is the top of this column water, no higher than the plain and not out of its reach? */
+    private static boolean pool(ServerLevel level, Plan p, int i) {
+        int g = Terraform.groundY(level, p.x(i), p.z(i));
+        return g != Integer.MIN_VALUE && g <= p.level && p.level - g <= 40 && level.getFluidState(new BlockPos(p.x(i), g, p.z(i))).is(net.minecraft.tags.FluidTags.WATER);
+    }
+
+    /** [pool482] Does something of the town's own stand in the water of this column, up out of it (a footbridge's post)? */
+    private static boolean pile(ServerLevel level, @Nullable Villages.Village v, Plan p, int i) {
+        if (v == null || !p.core(i)) return false;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int y = p.level; y > p.level - 40; y--) {
+            BlockState s = level.getBlockState(m.set(p.x(i), y, p.z(i)));
+            if (s.isAir()) continue;
+            if (Terraform.natural(s) || PlayerBlocks.placed(level, m) || TownBlocks.buildingAt(level, v, m) != null) return false;
+            int wet = 0;
+            for (Direction d : Direction.Plane.HORIZONTAL) if (level.getFluidState(m.relative(d)).is(net.minecraft.tags.FluidTags.WATER)) wet++;
+            if (wet >= 2) return true;
+        }
+        return false;
+    }
+
+    /** For game tests: this column given up, as one a plan left for what stood there. */
+    public static void leftForTests(UUID village, int x, int z) {
+        Plan p = plan(village);
+        int i = p == null ? -1 : p.index(x, z);
+        if (i >= 0) p.want[i] = NONE;
+    }
+
+    /** [pool482] Deeper than this, water on the level ground is not filled from its floor but built over. */
+    static final int DEEP = 6;
+
+    /**
+     * [pool482] The first block of the roof over a deep pool: a block under the level, out from its rim a column at a time (the next one goes on it like
+     * any other). What stands there of the town's (a footbridge's pile) is taken up first. BANK where nothing stands beside it yet to lay it against.
+     */
+    private static Op roof(ServerLevel level, Plan p, int i, int g, int t) {
+        if (!p.core(i)) return HELD;
+        BlockPos at = new BlockPos(p.x(i), Math.min(t, Math.max(g + 1, t - 1)), p.z(i));
+        BlockState s = level.getBlockState(at), under = level.getBlockState(at.below());
+        Villages.Village v = Villages.get(p.village);
+        if (!under.isAir() && under.getFluidState().isEmpty() && !Terraform.natural(under)) {        // (a post's head under it too: the next block is laid on earth)
+            at = at.below();
+            s = under;
+        }
+        if (!s.isAir() && s.getFluidState().isEmpty() && !s.canBeReplaced()) {
+            return v == null || PlayerBlocks.placed(level, at) || TownBlocks.buildingAt(level, v, at) != null || keepsGoods(level, at, s) || s.getBlock().asItem() == Items.AIR
+                ? HELD : new Op('T', at);
+        }
+        for (Direction d : Direction.Plane.HORIZONTAL) if (Terraform.earth(level.getBlockState(at.relative(d)))) return new Op('P', at);
+        return BANK;
+    }
+
+    /** [pool482] The nearest column over the same pool that the roof can be carried on to, and nobody is at: -1 for none. */
+    private static int bank(ServerLevel level, Plan p, int from, int k) {
+        java.util.Set<Integer> seen = new java.util.HashSet<>();
+        java.util.ArrayDeque<Integer> todo = new java.util.ArrayDeque<>();
+        todo.add(from);
+        seen.add(from);
+        while (!todo.isEmpty() && seen.size() < 2 * FoundingPlan.SQUARE_POOL) {
+            int i = todo.poll();
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                int j = p.index(p.x(i) + d.getStepX(), p.z(i) + d.getStepZ());
+                if (j < 0 || p.want[j] == NONE || p.done.get(j) || !seen.add(j)) continue;
+                Op op = opFor(level, p, j);
+                if (op == BANK) { todo.add(j); continue; }
+                if (op.kind() == 'P' && !claimed(p, j, k)) return j;
+            }
+        }
+        return -1;
+    }
+
+    /** [pool482] Will this be the town's level ground, whatever is there now? (Water here wants no bridge.) */
+    static boolean toBeLevel(Level level, int x, int z) {
+        TownPlain t = current;
+        if (t == null) return false;
+        for (Plan p : t.plans.values()) {
+            if (!level.dimension().equals(p.dim)) continue;
+            int i = p.index(x, z);
+            if (i >= 0 && p.want[i] != NONE && p.core(i) && !p.heldSet.get(i)) return true;
+        }
+        return false;
     }
 
     /** [pond92] The deepest water in the square that is filled. */
@@ -849,7 +969,7 @@ public final class TownPlain extends SavedData {
         return v != null && TownBlocks.buildingAt(level, v, pos) == null && TownBlocks.buildingAt(level, v, pos.above()) == null;
     }
 
-    private static final Op DONE = new Op('.', BlockPos.ZERO), HELD = new Op('h', BlockPos.ZERO), WAIT = new Op('w', BlockPos.ZERO);
+    private static final Op DONE = new Op('.', BlockPos.ZERO), HELD = new Op('h', BlockPos.ZERO), WAIT = new Op('w', BlockPos.ZERO), BANK = new Op('b', BlockPos.ZERO);
 
     /** One swing of hand {@code k}: its column's next block, by its hand (the columns found met on the way counted, at no
      *  swing). False if nothing was done or found. */
@@ -896,6 +1016,12 @@ public final class TownPlain extends SavedData {
             }
             Op op = opFor(level, p, i);
             if (op == WAIT) { p.why = "waiting for the ground at " + p.x(i) + "," + p.z(i) + " to load"; return any; }
+            if (op == BANK) {                                                 // [pool482] out over a deep pool: from its rim
+                int j = bank(level, p, i, k);
+                if (j < 0) { p.why = "the roof over the pool at " + p.x(i) + "," + p.z(i) + " in others' hands"; return any; }
+                p.at[k] = j;
+                continue;
+            }
             if (op == DONE || op == HELD) {
                 if (op == HELD) { p.held++; p.heldSet.set(i); }
                 boolean cut = p.cutFor[k] == i;
@@ -1083,23 +1209,32 @@ public final class TownPlain extends SavedData {
     }
 
     /** What a column wants done next: a block to work, or DONE (met), HELD (somebody's, left), WAIT (not loaded). */
+    /** [pool482] Deep water at the top of this column. */
+    private static boolean deep(ServerLevel level, int x, int g, int z) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int y = g; y >= g - DEEP; y--) if (!level.getFluidState(m.set(x, y, z)).is(net.minecraft.tags.FluidTags.WATER)) return false;
+        return true;
+    }
+
     private static Op opFor(ServerLevel level, Plan p, int i) {
         int x = p.x(i), z = p.z(i), t = p.target(i);
         net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
         if (chunk == null) return WAIT;
         int g = top(level, p, i);                                             // [square78] the town's paving on it too
+        if (g != Integer.MIN_VALUE && g < t - DEEP && !deep(level, x, g, z) && pile(level, Villages.get(p.village), p, i)) return roof(level, p, i, g, t);
         if (g == Integer.MIN_VALUE || Math.abs(g - t) > 40) return HELD;
-        if (g != t) {                                                         // [middle85]
+        if (g != t && !deep(level, x, g, z)) {                                 // [middle85]
             Op o = furniture(level, p, i, g, t);
             if (o != null) return o;
         }
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         BlockState at = level.getBlockState(m.set(x, g, z));
         if (!at.getFluidState().isEmpty()) {
-            // A pond to fill: from its floor (deep water, or water standing over the level, is left).
+            // A pond to fill: from its floor (water standing over the level, or lava, is left; [pool482] deep water is built over).
             int f = g;
-            while (f > g - 6 && !level.getBlockState(m.set(x, f, z)).getFluidState().isEmpty()) f--;
-            if (!level.getBlockState(m.set(x, f, z)).getFluidState().isEmpty() || g > t) return HELD;
+            while (f > g - DEEP && !level.getBlockState(m.set(x, f, z)).getFluidState().isEmpty()) f--;
+            if (g > t) return HELD;
+            if (!level.getBlockState(m.set(x, f, z)).getFluidState().isEmpty()) return at.getFluidState().is(net.minecraft.tags.FluidTags.WATER) ? roof(level, p, i, g, t) : HELD;
             g = f;
             at = level.getBlockState(m.set(x, g, z));
         }

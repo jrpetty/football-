@@ -294,6 +294,23 @@ public final class StuckSpots {
         return false;
     }
 
+    /** [rim482] The nearest place round a pit, higher than its floor, that somebody can walk away from; null with none near. */
+    @Nullable
+    private static BlockPos rim(ServerLevel level, BlockPos here) {
+        BlockPos best = null;
+        double bestD = Double.MAX_VALUE;
+        for (BlockPos q : BlockPos.betweenClosed(here.offset(-5, 1, -5), here.offset(5, 8, 5))) {
+            double d = q.distSqr(here);
+            if (d >= bestD || Double.isNaN(floorAt(level, q)) || !openGround(level, q)) continue;
+            best = q.immutable();
+            bestD = d;
+        }
+        return best;
+    }
+
+    /** Tests: out of a pocket in the ground, if it is in one. */
+    public static boolean outOfThePocketForTests(ServerLevel level, AssistantEntity a) { return outOfThePocket(level, a); }
+
     /**
      * [0.381.0] In a pocket under the ground with no way out (FolkLod.sealed): up through the turf over its head, and on with its day.
      * A miner far down is left to its pick. True if it was brought up.
@@ -314,6 +331,11 @@ public final class StuckSpots {
         if (house || top - here.getY() > 8 || !FolkLod.standable(level, up)) {
             if (!house && top - here.getY() > 8 && (a.stationTask() == AssistantEntity.StationTask.MINE || hasPick(a))) return false;
             up = v == null || !v.dim().equals(level.dimension()) ? null : nearestStreet(level, v, here);
+            if (up == null) return false;
+        } else if (top <= here.getY()) {
+            // [rim482] A pit with nothing but leaves over it (the ground raised round a tree still standing, and a hand sent down to fell it): the top of
+            // its column is the floor it stands on, and it was "brought up" to where it was, three times over. Up on to the rim.
+            up = rim(level, here);
             if (up == null) return false;
         }
         Blink.safety(a, "out of a pocket in the ground");

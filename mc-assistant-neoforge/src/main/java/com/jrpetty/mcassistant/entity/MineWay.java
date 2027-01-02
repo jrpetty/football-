@@ -1088,7 +1088,8 @@ public final class MineWay {
         List<int[]> raw = new ArrayList<>();
         int run = 0, first = -1;
         for (int i = 0; i <= line.size(); i++) {
-            boolean w = i < line.size() && i >= 2 && wet(level, new BlockPos(line.get(i)[0], 0, line.get(i)[1]));
+            boolean w = i < line.size() && i >= 2 && wet(level, new BlockPos(line.get(i)[0], 0, line.get(i)[1]))
+                && !TownPlain.toBeLevel(level, line.get(i)[0], line.get(i)[1]);           // [pool482] a pool in the square, to be level ground soon
             if (w) { if (run == 0) first = i; run++; continue; }
             if (run > 0) raw.add(new int[]{ first, run });
             run = 0;
@@ -1144,7 +1145,7 @@ public final class MineWay {
         for (int i = 0; i < line.size(); i++) {
             int[] p = line.get(i);
             BridgeKit.Column c = Arrived.here(level, p[0] >> 4, p[1] >> 4) ? BridgeKit.column(level, p[0], p[1]) : null;
-            if (c != null && c.water()) {
+            if (c != null && c.water() && !TownPlain.toBeLevel(level, p[0], p[1])) {      // [pool482]
                 if (run == 0) first = i;
                 run++;
                 continue;

@@ -762,6 +762,8 @@ public final class FoundingPlan {
     public static final int SHALLOW = 2;
     /** [terra10] Water wholly inside the square is filled if no deeper than this. */
     public static final int SQUARE_POND_DEPTH = 12;
+    /** [pool482] Deeper, it is built over, a roof of earth laid out from its rim, if it is no wider than this (columns). */
+    public static final int SQUARE_POOL = 600;
 
     /**
      * [terra10] Something built standing at the foot of a hole: an old mine's boards and rails at the bottom of a
@@ -859,11 +861,12 @@ public final class FoundingPlan {
             comp[start] = start;
             queue.add(start);
             java.util.List<Integer> cells = new java.util.ArrayList<>();
-            boolean inside = true;
+            boolean inside = true, well = true;                               // (well: none of it by the edge, where the ground is graded)
             int deepest = 0;
             while (!queue.isEmpty()) {
                 int i = queue.poll();
                 cells.add(i);
+                if (reach(g.dx(i), g.dz(i)) > radius - 3) well = false;
                 if (!sq[i] || g.fluid[i] > level) inside = false;
                 deepest = Math.max(deepest, g.fluid[i] - g.ground[i]);
                 int x = i % side, z = i / side;
@@ -874,7 +877,7 @@ public final class FoundingPlan {
                     queue.add(j);
                 }
             }
-            if (!inside || deepest > SQUARE_POND_DEPTH) continue;
+            if (!inside || deepest > SQUARE_POND_DEPTH && (!well || cells.size() > SQUARE_POOL)) continue;
             for (int i : cells) g.kind[i] = FILL;
             g.shallows += cells.size();
             g.keptWater -= cells.size();

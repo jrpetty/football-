@@ -2215,6 +2215,74 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
+    /**
+     * [rim482] A hand in a pit three deep with nothing but a tree's leaves over it is set up on the pit's rim. (The top of its column was the floor it
+     * stood on, and it was "brought up" to where it was, again and again.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if64_rim")
+    public static void if64_out_of_a_pit_under_leaves(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6380000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos top = Kit.surface(level, v.centre().getX() + 70, v.centre().getZ() + 33);
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            for (int dy = -4; dy <= 6; dy++) level.setBlock(top.offset(dx, dy, dz), (dy >= 0 || dy > -4 && dx == 0 && dz == 0
+                ? net.minecraft.world.level.block.Blocks.AIR : net.minecraft.world.level.block.Blocks.DIRT).defaultBlockState(), 2);
+            if (Math.abs(dx) < 2 && Math.abs(dz) < 2) level.setBlock(top.offset(dx, 0, dz), net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 2);
+        }
+        VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
+        f.getNavigation().stop();
+        f.teleportTo(top.getX() + 0.5, top.getY() - 3, top.getZ() + 0.5);
+        f.setOnGround(true);
+        boolean out = com.jrpetty.mcassistant.entity.StuckSpots.outOfThePocketForTests(level, f);
+        Kit.log("[VT] if64 the pit's floor at " + top.below(3).toShortString() + ", up at " + f.blockPosition().toShortString() + ": " + out);
+        helper.assertTrue(out && f.blockPosition().getY() == top.getY(), "up on the rim: " + f.blockPosition().toShortString() + " from " + top.below(3).toShortString());
+        helper.succeed();
+    }
+
+    /** [dip482] A folk that steps off a bank over deep water goes in, and is not set back on the bank to step off it again; one over a deadly drop is caught. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if65_dip")
+    public static void if65_into_the_lake_not_back_on_the_bank(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        UUID id = town(helper, level, 6388000, 4);
+        Villages.Village v = Villages.get(id);
+        BlockPos at = Kit.surface(level, v.centre().getX() + 70, v.centre().getZ() + 33);
+        for (int dx = -3; dx <= 12; dx++) for (int dz = -4; dz <= 4; dz++) for (int dy = 0; dy <= 24; dy++) {
+            boolean bank = dx <= 0 && dy == 20, rim = dy <= 3 && (dx == -3 || dx == 6 || dx == 12 || Math.abs(dz) == 4);
+            level.setBlock(at.offset(dx, dy, dz), (bank || rim ? net.minecraft.world.level.block.Blocks.STONE
+                : dy <= 3 && dx < 6 ? net.minecraft.world.level.block.Blocks.WATER : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+            if (dx == 12 && dy == 20 || dx >= 9 && dy == 20) level.setBlock(at.offset(dx, dy, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+        }
+        var wet = Villages.folkOf(id).get(0);
+        var dry = Villages.folkOf(id).get(1);
+        for (var f : java.util.List.of(wet, dry)) f.getNavigation().stop();
+        wet.teleportTo(at.getX() + 0.5, at.getY() + 21, at.getZ() + 0.5);
+        dry.teleportTo(at.getX() + 9.5, at.getY() + 21, at.getZ() + 0.5);
+        int bank = at.getY() + 21;
+        long[] off = { -1, 0 };                                               // when they were put over the edge; how long both have stood on the banks
+        helper.onEachTick(() -> {
+            long now = helper.getTick();
+            if (off[0] < 0) {
+                off[1] = wet.onGround() && dry.onGround() && wet.getY() > bank - 1 && dry.getY() > bank - 1 ? off[1] + 1 : 0;
+                if (off[1] < 10) return;
+                off[0] = now;
+                wet.teleportTo(at.getX() + 2.5, bank - 0.1, at.getZ() + 0.5);
+                dry.teleportTo(at.getX() + 7.5, bank - 0.1, at.getZ() + 0.5);
+                return;
+            }
+            if (now < off[0] + 250 && !(wet.isInWater() && dry.onGround())) return;
+            Kit.log("[VT] if65 after " + (now - off[0]) + ": over the water " + wet.blockPosition().toShortString() + ", in it " + wet.isInWater() + "; over the drop "
+                + dry.blockPosition().toShortString() + " (the banks at y " + bank + ")");
+            if (wet.isInWater() && dry.isAlive() && dry.getY() > bank - 2) helper.succeed();
+            else helper.fail("in the water: " + wet.position() + "; back on the bank: " + dry.position());
+        });
+    }
+
     /** [club477] A hand of the town's gone to its club: somebody else is called to the job, and nobody at a club is. */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = "if60_gone_to_the_club")
     public static void if60_gone_to_the_club(GameTestHelper helper) {

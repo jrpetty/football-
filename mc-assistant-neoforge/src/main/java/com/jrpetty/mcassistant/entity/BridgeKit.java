@@ -1167,6 +1167,17 @@ public final class BridgeKit {
     /** [bridgefix] Blocks of its finished bridges a town lays again in a day, at most. */
     static final int KEEP_A_DAY = 24;
 
+    /** [pool482] Is every step of its deck over what is the town's level ground now, or soon to be? */
+    private static boolean onLevelGround(ServerLevel level, Plan p) {
+        boolean deck = false;
+        for (Piece pc : p.pieces) {
+            if (pc.kind() != 'D') continue;
+            deck = true;
+            if (!TownPlain.toBeLevel(level, pc.pos().getX(), pc.pos().getZ())) return false;
+        }
+        return deck;
+    }
+
     /**
      * [bridgefix] A town's finished bridges kept up, once a day: whatever of one should stand and does not (the lights the
      * stores had none of when it was laid, a railing knocked out, a step a creeper took) laid again out of the stores by a
@@ -1176,6 +1187,11 @@ public final class BridgeKit {
         int budget = KEEP_A_DAY;
         for (Plan p : BridgeBook.of(v.id(), "", true)) {
             if (!BridgeBook.done(v.id(), p.key)) continue;                // building: its builder lays it
+            if (onLevelGround(level, p)) {                                    // [pool482] what it crossed is the town's level ground now: taken up, not mended
+                BridgeBook.forget(v.id(), p.key);
+                LOG.info("[MCA-BRIDGE] {}: the bridge {} is not wanted any more: level ground under all of it", Villages.name(v.id()), p.key);
+                continue;
+            }
             BlockPos mid = p.shape.at((p.shape.w0() + p.shape.w1()) / 2, 0, p.shape.deckY() + 1);
             if (!Arrived.at(level, mid) || !wanting(level, p)) continue;
             BlockPos head = stand(level, p.shape, v.centre());
