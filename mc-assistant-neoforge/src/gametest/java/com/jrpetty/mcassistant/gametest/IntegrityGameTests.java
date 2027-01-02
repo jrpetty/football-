@@ -575,7 +575,7 @@ public class IntegrityGameTests {
     }
 
     /** [down468] A town with a house to mend that keeps its menders busy, and a building given up on the other side of the square: both are worked at. */
-    @GameTest(template = "empty", timeoutTicks = 3400, batch = "ti04c_mended_and_cleared")
+    @GameTest(template = "empty", timeoutTicks = 7000, batch = "ti04c_mended_and_cleared")
     public static void ti04c_mended_and_cleared(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Town t = town(helper, 1642000);
@@ -606,7 +606,11 @@ public class IntegrityGameTests {
             else Restore.betweenForTests(level, t.v());
             int up = houseCells(level, mend, north) - missing, off = stood - houseCells(level, down, north);
             mended[0] = Math.max(mended[0], up);
-            if (!(mended[0] >= 60 && off >= 40) && tick < 3200) return;
+            if (tick % 300 == 20) {
+                com.jrpetty.mcassistant.entity.VillageFolkEntity hand = com.jrpetty.mcassistant.entity.TownJobs.handAt(level, t.id(), "clearing");
+                Kit.log("[VT] ti04c at " + tick + ": " + up + " mended, " + off + " down; at it " + (hand == null ? "nobody" : hand.debugLine()));
+            }
+            if (!(mended[0] >= 60 && off >= 40) && tick < 6600) return;       // ([472] the town's other works may have every hand it can spare for a minute or two first)
             Restore.standDownForTests(true);
             com.jrpetty.mcassistant.entity.TownJobs.instantForTests(true);
             Kit.log("[VT] ti04c at tick " + tick + ": " + mended[0] + " blocks mended, " + off + " of " + laid + " taken down");

@@ -1004,6 +1004,23 @@ public final class TownJobs {
         return true;
     }
 
+    /** [crews472] For the operator: every hand of the town's out at its works now, where it is sent, how far off it stands and what it has done there. */
+    public static List<String> lines(ServerLevel level, UUID village) {
+        List<String> out = new java.util.ArrayList<>();
+        long now = level.getGameTime();
+        for (Map.Entry<String, Crew> e : CREW.entrySet()) {
+            if (!e.getKey().startsWith(village + "/") || !(live(level, e.getValue().folk) instanceof VillageFolkEntity f)) continue;
+            Crew c = e.getValue();
+            out.add(root(e.getKey().substring(e.getKey().indexOf('/') + 1)) + ": " + f.displayNameCap() + " at " + f.blockPosition().toShortString() + " for "
+                + (c.at == null ? "nowhere yet" : c.at.toShortString() + " (" + Math.round(Math.sqrt(f.blockPosition().distSqr(c.at))) + " off"
+                + (near(f, c.at, REACH) ? ", there" : beside(f, c.at, REACH * 2 + 2) ? ", beside" : "") + (c.unreach ? ", no way to it" : "") + ")")
+                + ", sent " + (now - c.sentAt) + ", called " + (now - c.since) + " ago, turned " + c.turned + ", " + c.pieces + " done" + (c.pieces > 0 ? ", the last " + (now - c.workedAt) + " ago" : "")
+                + (f.getNavigation().isDone() ? ", standing" : ", walking") + ": " + c.what);
+        }
+        java.util.Collections.sort(out);
+        return out;
+    }
+
     /** What this folk is doing for the town, or null. */
     @Nullable
     public static String doing(VillageFolkEntity f) {

@@ -106,6 +106,7 @@ public final class Architecture {
     static void resetForTests() {
         DRESSED.clear();
         WAIT.clear();
+        SHORT.clear();
     }
 
     /** The town's style, once chosen; null before. */
@@ -679,6 +680,13 @@ public final class Architecture {
             markDressed(id, b, st);
             return 0;
         }
+        // [dress472] Nobody sent to a house for which the stores have nothing: what they could not give the last hand, they have not got for the next
+        // house either. (One after another was called to stand before a house with empty hands.)
+        List<Change> open = todo.stream().filter(c -> !c.fresh() || level.getBlockState(c.pos()).isAir()).toList();
+        if (!free && !open.isEmpty() && open.stream().allMatch(c -> shortOf(level, id, c.want().getBlock()))) {
+            WAIT.put(b.anchor().asLong(), level.getGameTime());
+            return 0;
+        }
         if (!free && !TownJobs.atWork(level, v, "dressing", b.anchor(), "dressing a house in the " + st.words + " style")) return -1;   // a hand on its way
         int n = 0;
         boolean shortOf = false;
@@ -688,7 +696,11 @@ public final class Architecture {
             BlockState now = level.getBlockState(c.pos());
             if (c.fresh() && !now.isAir()) continue;
             BlockState laid = free ? c.want() : pay(level, v, c.want());
-            if (laid == null) { shortOf = true; continue; }
+            if (laid == null) {
+                shortOf = true;
+                SHORT.computeIfAbsent(id, k -> new ConcurrentHashMap<>()).put(c.want().getBlock(), level.getGameTime());
+                continue;
+            }
             if (!c.fresh() && !free) {
                 Item back = now.getBlock().asItem();
                 if (back != Items.AIR) Crafts.giveBack(level, v, back, 1);
@@ -708,6 +720,14 @@ public final class Architecture {
 
     /** A building whose dressing waits on the stores, since when (game time): looked at again five minutes on. */
     private static final Map<Long, Long> WAIT = new ConcurrentHashMap<>();
+
+    /** [dress472] What a town's stores could not give for a house being dressed, and when (game time): not asked for again for a quarter of a day. */
+    private static final Map<UUID, Map<Block, Long>> SHORT = new ConcurrentHashMap<>();
+
+    private static boolean shortOf(ServerLevel level, UUID village, Block b) {
+        Long at = SHORT.getOrDefault(village, Map.of()).get(b);
+        return at != null && level.getGameTime() - at < 6000L && level.getGameTime() >= at;
+    }
 
     static boolean waiting(ServerLevel level, Ledger.Building b) {
         Long since = WAIT.get(b.anchor().asLong());

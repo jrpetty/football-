@@ -219,11 +219,37 @@ public final class Renovation {
         UUID id = v.id();
         Stamp s = stamp(id, b.anchor());
         Stamp now = current(id, b, 0);
+        if (raised(s, now)) {
+            s = new Stamp(now.version(), now.drawing(), s.theme(), s.age(), s.style(), s.day());
+            Ledger.note(id, PREFIX + b.anchor().asLong(), s.encode());
+            Ledger.forget(id, BEGUN + b.anchor().asLong());
+        }
         int score = 0;
         if (s == null || s.version() != now.version() || !s.drawing().equals(now.drawing())) score += 4;
         if (themeChanged(s, now)) score += 4;
         if (score == 0 && unfitIn(level, v, b, now.drawing()) > 0) score += 2;
         return score;
+    }
+
+    /**
+     * [raised472] Is it only a storey higher than what it was stamped as? Then it is what the town builds still, and not out of date. (The stamp was never
+     * changed when a storey went on: every house and workshop raised went on the list for renovation for good, in a town in debt none of them was
+     * ever begun, and the menders leave what is on the list alone. Twenty-three of Ashacre's hundred buildings had holes in their roofs and
+     * nobody coming.)
+     */
+    static boolean raised(@Nullable Stamp was, Stamp now) {
+        if (was == null || was.drawing().equals(now.drawing()) || was.version() != Blueprints.version(was.drawing())) return false;
+        String from = Themes.bare(was.drawing()), to = Themes.bare(now.drawing());
+        return to.equals(from + Blueprints.TALL) || from.equals("house") && to.equals("house2");
+    }
+
+    /** [raised472] Is the renovation to have this building to itself: begun on, or of another design or look? (One on the list for a few unfit blocks is
+     *  mended like any other till its turn comes.) */
+    static boolean holds(UUID village, Ledger.Building b) {
+        if (!renovating(village, b.anchor())) return false;
+        Stamp s = stamp(village, b.anchor());
+        Stamp now = current(village, b, 0);
+        return begun(village, b.anchor().asLong()) || s == null || s.version() != now.version() || !s.drawing().equals(now.drawing()) || themeChanged(s, now);
     }
 
     /** How many unfit blocks stand in a building's wall, floor and roof places (Materials). */

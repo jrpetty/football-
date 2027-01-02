@@ -519,6 +519,59 @@ public class StylesGameTests {
         });
     }
 
+    /**
+     * [raised472] A house a storey was put on, in a town that owes more than it can carry: what it was stamped as when it was one storey high is no old
+     * design, so it is not on the list for renovation, its stamp follows it, and a hole in its roof is on the menders' list. One of another
+     * design is left to the renovation, and one with a block of gold in its wall is mended like any other till its turn comes.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "st05_raised")
+    public static void st05_raised_is_not_old(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        start(level, 2000L);
+        Renovation.resetForTests();
+        Town t = town(helper, level, 1690000, 2, Homeland.Land.PLAINS);
+        helper.runAtTickTime(10, () -> {
+            Villages.Village v = village(helper, t.id());
+            UUID id = t.id();
+            Villages.ageForTests(id, Villages.Age.IRON);
+            BlockPos tall = t.heart().offset(-12, 0, -18), gold = t.heart().offset(12, 0, -18);
+            for (BlockPos at : List.of(tall, gold)) {
+                BuildGoal.stamp(level, at == tall ? "house2" : "house", at, Direction.NORTH, 13, Showcase.painter(Showcase.OAK));
+                Ledger.built(id, "house", at, Direction.NORTH);
+            }
+            Ledger.grow(id, tall);
+            helper.assertTrue(Renovation.stamp(id, tall).drawing().equals("house"), "stamped as it went up, one storey: " + Renovation.stamp(id, tall));
+            // A hole in each roof, and the gold.
+            int holes = 0;
+            for (BlockPos at : List.of(tall, gold)) for (BuildGoal.Placement p : BuildGoal.plan(at == tall ? "house2" : "house", at, Direction.NORTH, 13)) {
+                if (p.part() == BuildGoal.Part.BLOCK && p.style() == Blueprints.Style.ROOF_STAIR && p.pos().getX() == at.getX()) {
+                    level.setBlock(p.pos(), Blocks.AIR.defaultBlockState(), 2);
+                    holes++;
+                }
+            }
+            for (BuildGoal.Placement p : BuildGoal.plan("house", gold, Direction.NORTH, 13)) if (p.part() == BuildGoal.Part.BLOCK && p.style() == Blueprints.Style.WALL) {
+                level.setBlock(p.pos(), Blocks.GOLD_BLOCK.defaultBlockState(), 2);
+                break;
+            }
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, 2);
+            List<BlockPos> q = Renovation.surveyForTests(level, v);
+            com.jrpetty.mcassistant.entity.Restore.surveyAll(level, v);
+            var up = com.jrpetty.mcassistant.entity.Restore.jobFor(id, tall);
+            var unfit = com.jrpetty.mcassistant.entity.Restore.jobFor(id, gold);
+            Kit.log("st05 " + holes + " holes; to renovate " + q + "; the raised house's stamp " + Renovation.stamp(id, tall) + "; to mend: raised " + (up == null ? "-" : up.fixes.size())
+                + ", gold " + (unfit == null ? "-" : unfit.fixes.size()));
+            helper.assertTrue(!q.contains(tall) && Renovation.stamp(id, tall).drawing().equals("house2"), "a storey up is not out of date: " + q + ", " + Renovation.stamp(id, tall));
+            helper.assertTrue(up != null && !up.fixes.isEmpty(), "and its roof is on the menders' list");
+            helper.assertTrue(q.contains(gold) && unfit != null && !unfit.fixes.isEmpty(), "gold in a wall is the renovation's, and the roof over it the menders' till then");
+            // Of another design: the renovation's, and nobody else's.
+            Renovation.stampForTests(id, tall, new Renovation.Stamp(12345L, "house2", "medieval", "IRON", "-", 0));
+            q = Renovation.surveyForTests(level, v);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(id, null);
+            helper.assertTrue(q.contains(tall), "an older drawing is out of date: " + q);
+            helper.succeed();
+        });
+    }
+
     // ============================================================ st04: an old house renovated to the new design
 
     /**

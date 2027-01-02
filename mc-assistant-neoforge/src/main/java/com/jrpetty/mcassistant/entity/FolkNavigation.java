@@ -492,9 +492,9 @@ public class FolkNavigation extends GroundPathNavigation {
      * been: out in the country, where nobody is looking, no animal was ever got home.
      */
     private java.util.List<Mob> withIt() {
-        java.util.UUID called = this.mob instanceof VillageFolkEntity f ? Drover.following(f) : null;
+        VillageFolkEntity coaxing = this.mob instanceof VillageFolkEntity f ? f : null;
         return this.level.getEntitiesOfClass(Mob.class, this.mob.getBoundingBox().inflate(10.0), m -> m != this.mob && m.isAlive() && !m.isPassenger()
-            && (m.isLeashed() && m.getLeashHolder() == this.mob || called != null && called.equals(m.getUUID()) && m.distanceToSqr(this.mob) < 7.0 * 7.0));
+            && (m.isLeashed() && m.getLeashHolder() == this.mob || coaxing != null && Drover.following(coaxing, m.getUUID()) && m.distanceToSqr(this.mob) < 7.0 * 7.0));
     }
 
     private void travelTick() {

@@ -763,7 +763,7 @@ public class DaysWorkGameTests {
 
     /**
      * dw21: [goods469] a town short of beds with a rancher, no sheep, nothing wild about, no coin left, and timber to spare; the next town with thirteen on a
-     * pasture a hundred and forty blocks off: the rancher walks over, leads a pair home one at a time, and the next town has timber for them. Its
+     * pasture a hundred and forty blocks off: the rancher walks over, leads three home after its sheaf ([flock472] in the one trip), and the next town has timber for them. Its
      * wool, too, is paid for in timber.
      */
     @GameTest(template = EMPTY, timeoutTicks = 15000, batch = "dw21_a_flock_bought")
@@ -789,7 +789,7 @@ public class DaysWorkGameTests {
         com.jrpetty.mcassistant.entity.EconomyEra.setForTests(poor, com.jrpetty.mcassistant.entity.EconomyEra.Stage.COIN, com.jrpetty.mcassistant.entity.EconomyEra.Route.MARKET);
         com.jrpetty.mcassistant.entity.EconomyEra.setForTests(rich, com.jrpetty.mcassistant.entity.EconomyEra.Stage.COIN, com.jrpetty.mcassistant.entity.EconomyEra.Route.MARKET);
         com.jrpetty.mcassistant.village.Ledger.takeCoins(poor, com.jrpetty.mcassistant.village.Ledger.coins(poor));
-        for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.Market.intoStores(level, poor, new ItemStack(Items.OAK_LOG, 64));
+        for (int i = 0; i < 14; i++) com.jrpetty.mcassistant.entity.Market.intoStores(level, poor, new ItemStack(Items.OAK_LOG, 64));
         com.jrpetty.mcassistant.entity.Market.intoStores(level, rich, new ItemStack(Items.WHITE_WOOL, 64));
         java.util.function.Predicate<ItemStack> wool = s -> s.is(Items.WHITE_WOOL), logs = s -> s.is(Items.OAK_LOG);
         int woolThen = com.jrpetty.mcassistant.entity.Market.stock(level, poor, wool), logsThen = com.jrpetty.mcassistant.entity.Market.stock(level, rich, logs);
@@ -822,10 +822,10 @@ public class DaysWorkGameTests {
             if (t > 20 && here >= 2 && since[0] < 0) since[0] = t;
             if (t % 1000 == 0) Kit.log("[VT] dw21 at " + t + ": " + there + " there, " + here + " here; " + b.debugLine());
             if (t < 14800 && (since[0] < 0 || t < since[0] + 300)) return false;
-            long sold = com.jrpetty.mcassistant.entity.Villages.news(rich).stream().filter(n -> n.text().contains("sold a sheep to") && n.text().contains(" for ")).count();
+            long sold = com.jrpetty.mcassistant.entity.Villages.news(rich).stream().filter(n -> n.text().contains("sold three sheep to") && n.text().contains(" for ")).count();
             Kit.log("[VT] dw21 at " + t + " (a pair of its own at " + since[0] + "): " + there + " on the next town's pasture, " + here + " on its own; the next town sold " + sold);
-            helper.assertTrue(since[0] > 0 && here == 2, "a pair walked home, and no more: " + there + " and " + here);
-            helper.assertTrue(sold == 2, "and both paid for, in coin or goods: " + sold);
+            helper.assertTrue(since[0] > 0 && here == 3 && there == 10, "three walked home together: " + there + " and " + here);
+            helper.assertTrue(sold == 1, "and all three paid for, in coin or goods: " + sold);
             helper.runAfterDelay(1, helper::succeed);
             return true;
         });

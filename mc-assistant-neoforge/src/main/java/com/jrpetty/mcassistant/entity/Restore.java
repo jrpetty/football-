@@ -858,7 +858,7 @@ public final class Restore {
     private static boolean skip(UUID village, Ledger.Building b) {
         if (b.structure().equals("fortify")) return true;
         if (OneWood.playersOwn(village, b.anchor())) return true;      // [glass456] a player's house is the player's to do as they like with
-        if (Renovation.renovating(village, b.anchor())) return true;   // [styles] being renovated: its furniture moved, not mended round
+        if (Renovation.holds(village, b)) return true;                 // [styles] being renovated: its furniture moved, not mended round
         return Beliefs.untouchable(village, b);
     }
 

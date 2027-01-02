@@ -52,6 +52,10 @@ public final class Drover {
         boolean leading;
         /** [goods469] The town it is being bought of (paid for when it is home), or null. */
         @Nullable UUID of;
+        /** [flock472] The others of the same flock coming along with it after the feed: bought with it, each paid for when it is home. */
+        final List<UUID> also = new java.util.ArrayList<>();
+        /** [flock472] Since when it has stood waiting for one of those to catch up (game time), or -1. */
+        long waiting = -1L;
         /** Fetched by its feed held out, not on a lead: what it is holding, and what it held before. */
         @Nullable ItemStack lure;
         ItemStack heldBefore = ItemStack.EMPTY;
@@ -173,7 +177,7 @@ public final class Drover {
 
     /** [pen461] Is somebody else after this animal already? */
     private static boolean spokenFor(@Nullable VillageFolkEntity f, Animal a) {
-        for (Map.Entry<UUID, Drive> d : DRIVES.entrySet()) if (d.getValue().animal.equals(a.getUUID()) && (f == null || !d.getKey().equals(f.getUUID()))) return true;
+        for (Map.Entry<UUID, Drive> d : DRIVES.entrySet()) if ((d.getValue().animal.equals(a.getUUID()) || d.getValue().also.contains(a.getUUID())) && (f == null || !d.getKey().equals(f.getUUID()))) return true;
         return false;
     }
 
@@ -298,7 +302,7 @@ public final class Drover {
                 x -> x.isAlive() && !x.isLeashed() && p.inside(x.blockPosition()))) {
             if (Math.abs(a.getBlockX() - g.getX()) + Math.abs(a.getBlockZ() - g.getZ()) > 3) continue;
             boolean led = false;
-            for (Drive d : DRIVES.values()) if (d.animal.equals(a.getUUID())) { led = true; break; }
+            for (Drive d : DRIVES.values()) if (d.animal.equals(a.getUUID()) || d.also.contains(a.getUUID())) { led = true; break; }
             if (!led) a.getNavigation().moveTo(far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 1.2D);
         }
     }
@@ -381,11 +385,10 @@ public final class Drover {
         return leading ? "leading a " + kind(a) + " home to the pens" : "off to fetch a " + kind(a) + " for the pens";
     }
 
-    /** [work97] The animal it is coaxing home with its feed (not on a lead), or null. */
-    @Nullable
-    static UUID following(VillageFolkEntity f) {
+    /** [work97] Is it coaxing this animal home with its feed (not on a lead)? [flock472] Any of those coming along, too. */
+    static boolean following(VillageFolkEntity f, UUID animal) {
         Drive d = DRIVES.get(f.getUUID());
-        return d == null || d.lure == null ? null : d.animal;
+        return d != null && d.lure != null && (d.animal.equals(animal) || d.also.contains(animal));
     }
 
     /** [idle419] Has it the animal with it now, on the lead or coming after its feed? On its way out to one it has not. */
@@ -472,7 +475,10 @@ public final class Drover {
             of = o;
         }
         if (best == null || !bringBack(f, level, best, pen, "off to buy a sheep of " + Villages.name(of.id()))) return false;
-        DRIVES.get(f.getUUID()).of = of.id();
+        Drive d = DRIVES.get(f.getUUID());
+        d.of = of.id();
+        if (d.lure != null) alsoOf(f, level, v, d, best, Math.max(FLOCK + 1, sheepKept(of.id())));
+        if (!d.also.isEmpty()) f.brain("off to buy " + Decor.number(1 + d.also.size()) + " sheep of " + Villages.name(of.id()));
         String town = Villages.name(of.id());
         FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), town + " has more sheep than it can count. I'm off to buy one.",
             "Empty pen, full pens at " + town + ". I know where I'm going.",
@@ -482,6 +488,44 @@ public final class Drover {
             "There's nothing wild left round here. I'll buy from " + town + ".",
             "A sheep from " + town + " today, a flock by spring."));
         return true;
+    }
+
+    /** [flock472] The most sheep one rancher walks home at a time. */
+    static final int DROVE_HEADS = 3;
+
+    /**
+     * [flock472] The others it buys with the first: two more of the same flock, if the pasture keeps its own and the town can pay for them. A rancher
+     * walked four hundred blocks for one sheep, when a sheaf of wheat brings three along as well as one.
+     */
+    private static void alsoOf(VillageFolkEntity f, ServerLevel level, Villages.Village v, Drive d, Animal first, int keep) {
+        List<Sheep> flock = level.getEntitiesOfClass(Sheep.class, first.getBoundingBox().inflate(10, 6, 10), a -> a.isAlive() && !a.isBaby());
+        int over = flock.size() - 1 - keep;
+        flock.removeIf(a -> a == first || !a.getTags().contains(HERD) || a.hasCustomName() || a.isLeashed() || a.isInLove() || spokenFor(f, a));
+        flock.sort(java.util.Comparator.comparingDouble(a -> a.distanceToSqr(first)));
+        for (Sheep a : flock) {
+            if (d.also.size() >= DROVE_HEADS - 1 || d.also.size() >= over || !TownImports.couldPay(level, v, d.of, SHEEP_PRICE * (d.also.size() + 2))) return;
+            d.also.add(a.getUUID());
+        }
+    }
+
+    /** [flock472] Those coming along, and near enough to be: each after the hand; whether one of them is to be waited for. */
+    private static boolean bringAlong(VillageFolkEntity f, Drive d) {
+        if (d.also.isEmpty() || !(f.level() instanceof ServerLevel level)) return false;
+        List<UUID> behind = new java.util.ArrayList<>();
+        for (UUID id : List.copyOf(d.also)) {
+            if (!(level.getEntity(id) instanceof Animal a) || !a.isAlive()) { d.also.remove(id); continue; }
+            double gap = f.distanceToSqr(a);
+            if (gap > 2.5 * 2.5) a.getNavigation().moveTo(f, 1.15D);
+            if (gap > 5.0 * 5.0) behind.add(id);
+        }
+        long now = level.getGameTime();
+        if (behind.isEmpty()) { d.waiting = -1L; return false; }
+        if (d.waiting < 0) d.waiting = now;
+        if (now - d.waiting < 200L) return true;
+        // Ten seconds, and it is not coming (stuck behind a rock, or gone back to its grass): left, and the other town's still.
+        d.also.removeAll(behind);
+        d.waiting = -1L;
+        return false;
     }
 
     /** [goods469] So many beds short, and two sheep to a pasture will not do. */
@@ -794,7 +838,8 @@ public final class Drover {
         a.getNavigation().moveTo(way, 1.1D);
         a.getLookControl().setLookAt(f, 30.0F, 30.0F);
         f.getLookControl().setLookAt(a);
-        if (gap > 4.0 * 4.0) {
+        boolean wait = bringAlong(f, d);
+        if (gap > 4.0 * 4.0 || wait) {
             f.getNavigation().stop();                                    // let it catch up
             return;
         }
@@ -930,7 +975,16 @@ public final class Drover {
             Links.again(f);                                               // and off for the next, without waiting its two minutes
             UUID village = f.ownerId();
             if (d.of != null && village != null && f.level() instanceof ServerLevel level) {
-                bought(f, level, village, d);
+                int heads = 1;
+                for (UUID id : d.also) {                                  // [flock472] and those that came along with it
+                    if (!(level.getEntity(id) instanceof Animal x) || !x.isAlive() || x.distanceToSqr(d.pen.getCenter()) > 14.0 * 14.0) continue;
+                    x.getNavigation().moveTo(d.pen.getX() + 0.5, d.pen.getY(), d.pen.getZ() + 0.5, 1.1D);
+                    x.setPersistenceRequired();
+                    x.addTag(HERD);
+                    x.restrictTo(d.pen, (int) grazes(village, d.pen));
+                    heads++;
+                }
+                bought(f, level, village, d, heads);
                 return;
             }
             LOG.info("[MCA-HERD] {}: {} brought {} {} to the pasture at {} in {}s", Villages.name(village), f.displayNameCap(), ours ? "back the" : "home a wild",
@@ -944,15 +998,16 @@ public final class Drover {
     }
 
     /** [goods469] The sheep is home: the town it was bought of has its price. */
-    private static void bought(VillageFolkEntity f, ServerLevel level, UUID village, Drive d) {
+    private static void bought(VillageFolkEntity f, ServerLevel level, UUID village, Drive d, int heads) {
         Villages.Village v = Villages.get(village);
-        String paid = v == null ? null : TownImports.pay(level, v, d.of, SHEEP_PRICE);
+        String paid = v == null ? null : TownImports.pay(level, v, d.of, SHEEP_PRICE * heads);
+        String sheep = heads == 1 ? "a sheep" : Decor.number(heads) + " sheep";
         long day = level.getDayTime() / 24000L;
-        f.brain("home with a sheep from " + Villages.name(d.of));
-        LOG.info("[MCA-HERD] {}: {} bought a sheep of {} for {} and walked it to the pasture at {} in {}s", Villages.name(village), f.displayNameCap(),
+        f.brain("home with " + sheep + " from " + Villages.name(d.of));
+        LOG.info("[MCA-HERD] {}: {} bought {} of {} for {} and walked home to the pasture at {} in {}s", Villages.name(village), f.displayNameCap(), sheep,
             Villages.name(d.of), paid == null ? "nothing (it had nothing left to give)" : paid, d.pen.toShortString(), (level.getGameTime() - d.started) / 20);
-        Villages.tell(village, day, f.displayNameCap() + " walked home a sheep bought of " + Villages.name(d.of) + (paid == null ? "" : " for " + paid) + ".");
-        Villages.tell(d.of, day, "sold a sheep to " + Villages.name(village) + (paid == null ? "" : " for " + paid));
+        Villages.tell(village, day, f.displayNameCap() + " walked home " + sheep + " bought of " + Villages.name(d.of) + (paid == null ? "" : " for " + paid) + ".");
+        Villages.tell(d.of, day, "sold " + sheep + " to " + Villages.name(village) + (paid == null ? "" : " for " + paid));
     }
 
     /** The adult animals in the pen, by kind. */

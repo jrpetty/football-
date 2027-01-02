@@ -397,6 +397,13 @@ public final class TownAudit {
                 ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(sb.toString()), false);
                 return by.size();
             }))
+            .then(net.minecraft.commands.Commands.literal("hands").executes(ctx -> {          // [crews472] who is out at the town's works, and how far from them
+                Villages.Village v = near(ctx);
+                if (v == null) return 0;
+                List<String> lines = TownJobs.lines(ctx.getSource().getLevel(), v.id());
+                ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("HANDS " + Villages.name(v.id()) + ": " + lines.size() + "\n" + String.join("\n", lines)), false);
+                return lines.size();
+            }))
             .then(net.minecraft.commands.Commands.literal("survey").executes(ctx -> {
                 Villages.Village v = near(ctx);
                 if (v == null) return 0;
