@@ -839,6 +839,107 @@ public class IntegrityGameTests {
     }
 
     /**
+     * ti15: [hay488] The same town, not a coin to spend, with a granary whose hay is gone. With a little wheat in its stores it waits (the ovens first); with
+     * plenty there, hay is baled of it, nine wheat each.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ti15_hay_out_of_plenty")
+    public static void ti15_hay_out_of_plenty(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1665000);
+        BlockPos at = Kit.surface(level, t.shop().anchor().getX() - 30, Z - 26);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "granary", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(t.id(), "granary", at, net.minecraft.core.Direction.NORTH);
+        java.util.List<BlockPos> gone = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("granary", at, net.minecraft.core.Direction.NORTH, 13)) {
+            if (p.part() == com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.HAY && level.getBlockState(p.pos()).is(net.minecraft.world.level.block.Blocks.HAY_BLOCK)) gone.add(p.pos());
+        }
+        for (BlockPos p : gone) level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        TownBlocks.invalidate(t.id());
+        give(level, t, net.minecraft.world.item.Items.WHEAT, 60);
+        com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, t.v());
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), 2);
+        com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), 0L);
+        Restore.standDownForTests(false);
+        int little = 0, up = 0, left = 0;
+        try (com.jrpetty.mcassistant.entity.Accounts.Scope a = com.jrpetty.mcassistant.entity.Accounts.as(com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS,
+                com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 4; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : gone) if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.HAY_BLOCK)) little++;
+            for (int k = 0; k < 8; k++) give(level, t, net.minecraft.world.item.Items.WHEAT, 64);
+            Restore.resetForTests();
+            Restore.standDownForTests(false);
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 10; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : gone) if (level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.HAY_BLOCK)) up++;
+            left = com.jrpetty.mcassistant.entity.Market.stock(level, t.id(), s -> s.is(net.minecraft.world.item.Items.WHEAT));
+        } finally {
+            Restore.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+        }
+        Kit.log("ti15 " + gone.size() + " hay gone; with sixty wheat in the stores " + little + " put back, with five hundred more " + up + ", and " + left + " wheat left");
+        helper.assertTrue(gone.size() >= 3, "a granary with hay in it: " + gone.size());
+        helper.assertTrue(little == 0, "the ovens first: " + little);
+        helper.assertTrue(up == gone.size(), "its hay back: " + up + " of " + gone.size());
+        helper.assertTrue(left == 60 + 512 - 9 * up, "nine wheat to each: " + left);
+        helper.succeed();
+    }
+
+    /**
+     * ti14: [lying488] The same town, not a coin to spend, with a pen whose fence is gone along one side. With the fences lying in its stores the menders put
+     * them up; with none there, and a few logs, it waits for better days.
+     */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ti14_the_fence_in_the_stores")
+    public static void ti14_the_fence_in_the_stores(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1661000);
+        BlockPos at = Kit.surface(level, t.shop().anchor().getX() - 30, Z - 26);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "pen", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(t.id(), "pen", at, net.minecraft.core.Direction.NORTH);
+        java.util.List<BlockPos> gone = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("pen", at, net.minecraft.core.Direction.NORTH, 13)) {
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.FENCE || level.getBlockState(p.pos()).isAir() || gone.size() >= 12) continue;
+            gone.add(p.pos());
+        }
+        for (BlockPos p : gone) level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        TownBlocks.invalidate(t.id());
+        give(level, t, net.minecraft.world.item.Items.OAK_LOG, 40);
+        com.jrpetty.mcassistant.entity.MarketMaker.openForTests(level, t.v());
+        com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(true);
+        com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), 2);
+        com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), 0L);
+        Restore.standDownForTests(false);
+        int logsOnly = 0, up = 0;
+        try (com.jrpetty.mcassistant.entity.Accounts.Scope a = com.jrpetty.mcassistant.entity.Accounts.as(com.jrpetty.mcassistant.entity.Accounts.Dept.WORKS,
+                com.jrpetty.mcassistant.entity.Accounts.Purpose.WORK)) {
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 4; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : gone) if (!level.getBlockState(p).isAir()) logsOnly++;
+            give(level, t, net.minecraft.world.item.Items.OAK_FENCE, 40);
+            Restore.resetForTests();
+            Restore.standDownForTests(false);
+            Restore.surveyAll(level, t.v());
+            for (int visit = 0; visit < 8; visit++) Restore.work(level, t.v(), 12, 1);
+            for (BlockPos p : gone) if (!level.getBlockState(p).isAir()) up++;
+        } finally {
+            Restore.standDownForTests(true);
+            com.jrpetty.mcassistant.entity.TownBudget.roomForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.TownBudget.pressureForTests(t.id(), null);
+            com.jrpetty.mcassistant.entity.MarketMaker.liveForTests(false);
+        }
+        Kit.log("ti14 " + gone.size() + " fences gone; with forty logs in the stores " + logsOnly + " put back, with forty fences " + up);
+        helper.assertTrue(gone.size() >= 8, "a pen with its fence gone: " + gone.size());
+        helper.assertTrue(logsOnly == 0, "no logs cut up by a town without a coin: " + logsOnly);
+        helper.assertTrue(up == gone.size(), "the fences in the stores put up: " + up + " of " + gone.size());
+        helper.succeed();
+    }
+
+    /**
      * [furnish480] The same town with a tavern whose lamps, rugs and casks are gone. With a few torches and a little wool in the stores it waits; with plenty
      * of both lying there the menders furnish it, whatever the town owes. A lamp with no wall near it for a torch does not hold up the rest.
      */

@@ -252,6 +252,17 @@ public final class TownBlocks {
         return false;
     }
 
+    /** [next488] Has some other town a building standing within this many blocks of here (round its middle, and the eight that building itself may take)? */
+    static boolean anothersNear(Level level, UUID town, BlockPos c, int r) {
+        for (Villages.Village o : Villages.every()) {
+            if (o.id().equals(town) || !o.dim().equals(level.dimension())) continue;
+            for (Ledger.Building b : Ledger.buildings(o.id())) {
+                if (Math.max(Math.abs(b.anchor().getX() - c.getX()), Math.abs(b.anchor().getZ() - c.getZ())) <= r + 8) return true;
+            }
+        }
+        return false;
+    }
+
     /** [door480] The same of a cell its drawing puts something at, and not the room round it nor the way in before its door. */
     static boolean ofAnothersDrawing(Level level, Villages.Village v, BlockPos pos) {
         for (Villages.Village o : Villages.every()) {

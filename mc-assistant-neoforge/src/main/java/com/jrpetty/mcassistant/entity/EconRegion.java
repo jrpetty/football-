@@ -234,6 +234,11 @@ public final class EconRegion {
         return 32 + folk * 2;
     }
 
+    /** [full488] How much of a staple is as much as a town's stores want: no more is bought in over it, at any price. */
+    public static int fullOf(UUID village, Item it) {
+        return Math.max(256, 2 * keeps(village, it));
+    }
+
     /** One trade the merchant would make: the ware, how many, from whom, what it pays. */
     public record Deal(Item item, int n, UUID from, long goods, long carriage, long toll) {
         public long total() { return goods + carriage + toll; }
@@ -272,6 +277,9 @@ public final class EconRegion {
             for (Item it : GOODS) {
                 CompoundTag g = sheet.getCompound(key(it));
                 if (g.isEmpty() || g.getInt("ask") <= 0) continue;
+                // [full488] Not what its own stores are full of, however cheap it is there: Swanhurst's last thirty-two coins went on raw copper, with fifteen
+                // hundred lumps of it in the storehouse, and two hundred windows without glass.
+                if (mine.getOrDefault(it, 0) >= fullOf(id, it)) continue;
                 double theirAsk = g.getInt("ask") / 100.0;
                 double here = MarketMaker.mid(level, id, new ItemStack(it));
                 double landed = theirAsk * (1 + toll / 100.0) + CARRIAGE * road / 1000.0;

@@ -1122,9 +1122,29 @@ public final class Restore {
         return switch (part) {
             case LANTERN, TORCH -> Market.stock(level, v.id(), s -> s.is(Items.LANTERN)) > 0 || Market.stock(level, v.id(), s -> s.is(Items.TORCH)) > TORCHES_KEPT;
             case CARPET -> Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.WOOL_CARPETS)) > 0 || woolForRugs(level, v);
-            case BARREL, CHEST, CRAFTING_TABLE, LADDER, FENCE, GATE -> Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.LOGS)) >= PLENTY;
+            case BARREL, CHEST, CRAFTING_TABLE, LADDER, FENCE, GATE -> Market.stock(level, v.id(), s -> s.is(net.minecraft.tags.ItemTags.LOGS)) >= PLENTY || lyingThere(level, v, part);
+            case HAY -> lyingThere(level, v, part) || wheatToBale(level, v);
             default -> false;
         };
+    }
+
+    /**
+     * [lying488] Is the very piece lying there ready made? Swanhurst went over to coin with nothing in its treasury, and the pen stood open along two sides
+     * for want of eighteen fences, with ninety-four in the storehouse. (A few kept back of what hands use by the dozen.)
+     */
+    private static boolean lyingThere(ServerLevel level, Villages.Village v, BuildGoal.Part part) {
+        java.util.function.Predicate<ItemStack> piece = BuildGoal.itemForPart(part);
+        int kept = switch (part) {
+            case FENCE, LADDER -> 8;
+            case CHEST -> 2;
+            default -> 0;
+        };
+        return Market.stock(level, v.id(), piece::test) > kept;
+    }
+
+    /** [hay488] Wheat over what the ovens want (two a head, and never under two stacks): a granary stood without its hay beside fifteen hundred wheat. */
+    private static boolean wheatToBale(ServerLevel level, Villages.Village v) {
+        return Market.stock(level, v.id(), s -> s.is(Items.WHEAT)) >= 9 + Math.max(128, 2 * Villages.headcount(v.id()));
     }
 
     /** [furnish480] Wool over what the beds still to be made up want (three each). */
@@ -1369,6 +1389,7 @@ public final class Restore {
             case FENCE -> make(level, v, 4, Blocks.OAK_FENCE, Items.OAK_FENCE, 2);
             case GATE -> make(level, v, 4, Blocks.OAK_FENCE_GATE, Items.OAK_FENCE_GATE, 0);
             case BARREL -> make(level, v, 7, Blocks.BARREL, Items.BARREL, 0);
+            case HAY -> wheatToBale(level, v) && Crafts.take(level, v, s -> s.is(Items.WHEAT), 9) ? Blocks.HAY_BLOCK.defaultBlockState() : null;    // [hay488]
             case CAULDRON -> Crafts.ironToSpare(level, v) && Crafts.take(level, v, s -> s.is(Items.IRON_INGOT), 7) ? Blocks.CAULDRON.defaultBlockState() : null;   // [growth22]
             default -> null;
         };

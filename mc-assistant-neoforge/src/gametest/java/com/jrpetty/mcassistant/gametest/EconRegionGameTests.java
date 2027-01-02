@@ -195,6 +195,17 @@ public class EconRegionGameTests {
         ok.that(!more.isEmpty() && da == CoinCensus.netFlowPence(a) - fa && db == CoinCensus.netFlowPence(b) - fb && da == 0 && db == 0,
             "a load lost: " + more.size() + " deals, its price paid back, every coin booked: " + da + " / " + db);
         ok.that(sent < wheatA && stock(level, a, Items.WHEAT) == wheatA, "and its wheat back in the seller's stores: " + wheatA + " -> " + sent + " -> " + stock(level, a, Items.WHEAT));
+        // [full488] The dear town's stores full of wheat already: not a grain more of it is bought, however cheap it is next door.
+        for (int k = 0; k < 4; k++) Market.intoStoresForTests(level, b, new ItemStack(Items.WHEAT, 64));
+        for (int k = 0; k < 8; k++) Market.intoStoresForTests(level, a, new ItemStack(Items.WHEAT, 64));
+        level.setDayTime(level.getDayTime() + 24000L);
+        PriceIndex.setForTests(b, wheat, 3.0);
+        PriceIndex.setForTests(a, wheat, 0.5);
+        EconRegion.publish(level, a, day(level) - 1);
+        int full = stock(level, b, Items.WHEAT), theirs = stock(level, a, Items.WHEAT);
+        List<EconRegion.Deal> none = EconRegion.merchantForTests(level, Villages.get(b));
+        ok.that(full >= EconRegion.fullOf(b, Items.WHEAT) && theirs >= 2 * full && none.stream().noneMatch(dl -> dl.item() == Items.WHEAT),
+            "nothing bought that its own stores are full of: " + full + " here, " + theirs + " there, " + none);
         Kit.log("[VT] er01 " + ok.summary() + "; " + String.join(" | ", EconRegion.lines(level, b)));
         helper.assertTrue(ok.clean(), ok.summary());
         helper.succeed();

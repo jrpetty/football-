@@ -667,7 +667,7 @@ public final class School {
             f.clearQueue();                                     // its own work waits for the afternoon
             f.getNavigation().stop();
             FolkTalk.speak(f, FolkTalk.pick(r, "To the school — the children will be waiting.", "Lessons this morning. Off I go.",
-                "School first; the " + f.stationTask().label + " can wait till noon."));
+                "School first; the " + f.stationTask().work() + " can wait till noon."));
         }
         TEACHING.put(f.getUUID(), now + 60L);
         f.lastLeisureTick = f.tickCount;

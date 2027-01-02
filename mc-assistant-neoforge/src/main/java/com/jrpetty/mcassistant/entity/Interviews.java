@@ -1808,7 +1808,7 @@ public final class Interviews {
             return;
         }
         VillageFolkEntity a = waiting.get(level.getRandom().nextInt(waiting.size())), b = waiting.get((waiting.indexOf(a) + 1) % waiting.size());
-        String[] said = InterviewScript.chatter(a, b, level.getRandom());
+        String[] said = InterviewScript.chatter(iv, a, b, level.getRandom());
         FolkTalk.speak(a, said[0]);
         b.sayLater(said[1], 40);
         a.swing(InteractionHand.OFF_HAND);

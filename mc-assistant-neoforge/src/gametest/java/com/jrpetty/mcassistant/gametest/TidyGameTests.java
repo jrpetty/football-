@@ -1200,6 +1200,57 @@ public class TidyGameTests {
     }
 
     /**
+     * tdy29: [next488] Two towns side by side, and a field of the one's lying round the other's pen: the farmer leaves the pen's fence where it is. And a full
+     * field does not widen over the next town's pen; with the pen gone, it does.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 200, batch = "tdy29_the_next_towns_fence")
+    public static void tdy29_the_next_towns_fence(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(1500);
+        int x = 3954000;
+        Kit.hold(level, x, Z, 160);
+        Kit.prepare(level, x, Z, 160);
+        BlockPos here = Kit.surface(level, x - 105, Z), there = Kit.surface(level, x + 105, Z);
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, here, 0.0F), o = VillageFolkSpawnerBlock.raise(level, there, 0.0F);
+        helper.assertTrue(f != null && o != null && !f.ownerId().equals(o.ownerId()), "two towns");
+        Villages.Village v = Villages.get(f.ownerId());
+        BlockPos pen = Kit.surface(level, x + 20, Z).below();
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "pen", pen, Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        com.jrpetty.mcassistant.village.Ledger.built(o.ownerId(), "pen", pen, Direction.NORTH);
+        java.util.List<BlockPos> rails = new java.util.ArrayList<>();
+        for (BlockPos q : BlockPos.betweenClosed(pen.offset(-5, -1, -5), pen.offset(5, 3, 5))) {
+            if (level.getBlockState(q).is(net.minecraft.tags.BlockTags.WOODEN_FENCES)) rails.add(q.immutable());
+        }
+        helper.assertTrue(rails.size() >= 12, "a pen with a fence to it: " + rails.size());
+        for (BlockPos r : rails) for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos g = r.below().relative(d);
+            if (!rails.contains(g.above())) level.setBlock(g, Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+        }
+        com.jrpetty.mcassistant.entity.WorkZone field = com.jrpetty.mcassistant.entity.WorkZone.of(pen.offset(-9, 0, -9), pen.offset(9, 0, 9), 1);
+        for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.FieldEdge.keep(level, v, f, field);
+        int left = 0;
+        for (BlockPos r : rails) if (level.getBlockState(r).is(net.minecraft.tags.BlockTags.WOODEN_FENCES)) left++;
+        // A first square this side of it, full of furrows, twenty blocks short of the pen.
+        BlockPos site = Kit.surface(level, x, Z);
+        f.setJob(com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.FARM);
+        f.assignPlot(com.jrpetty.mcassistant.entity.WorkZone.around(site, 4, com.jrpetty.mcassistant.entity.WorkZone.DEFAULT_DEPTH), "Farm");
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) level.setBlockAndUpdate(site.offset(dx, -1, dz), Blocks.FARMLAND.defaultBlockState());
+        f.growTheFieldForTests();
+        int beside = f.workZone().radius();
+        com.jrpetty.mcassistant.village.Ledger.unbuilt(o.ownerId(), pen, "pen");
+        f.growTheFieldForTests();
+        int clear = f.workZone().radius();
+        Kit.log("tdy29 " + left + " of the next town's " + rails.size() + " rails standing; the field " + (2 * beside + 1) + " across beside the pen, "
+            + (2 * clear + 1) + " with it gone");
+        helper.assertTrue(left == rails.size(), "the next town's fence left alone: " + left + " of " + rails.size());
+        helper.assertTrue(beside == 4, "no field widened over the next town's pen: " + beside);
+        helper.assertTrue(clear == 13, "the pen gone, it widens: " + clear);
+        helper.succeed();
+    }
+
+    /**
      * tdy27: [pen487] A field that has grown up to the town's pen: its farmer takes up the old post of the field's own that stands among the furrows, and
      * leaves the pen's fence alone. (It was up and in the stores every minute, as fast as the menders put it back.)
      */

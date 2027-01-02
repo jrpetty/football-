@@ -209,7 +209,8 @@ public final class Militia {
             f.persona().remember(day, "I was enrolled in the militia", 5);
             if (joined.size() <= 2) {
                 FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "The militia, is it? I'll drill with the rest.",
-                    "Put my name down. I'll keep my " + f.stationTask().label + " and drill on the day of rest."));
+                    f.stationTask() == AssistantEntity.StationTask.NONE ? "Put my name down. I've the time."
+                        : "Put my name down. I'll keep to the " + f.stationTask().work() + " and drill on the day of rest."));
             }
         }
         if (!joined.isEmpty()) {

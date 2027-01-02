@@ -217,8 +217,8 @@ public final class Dealings {
         int after = f.tradeLevel(t);
         String name = p.getName().getString();
         f.persona().feelFor(p.getUUID(), name, 3);
-        f.persona().remember(d, name + " showed me a trick of the " + t.label + "'s trade", 3);
-        return after > before ? "Oh! I see it now. I'm a better " + t.label + " for that — level " + after + "."
+        f.persona().remember(d, name + " showed me a trick of the " + JobMarket.noun(t) + "'s trade", 3);
+        return after > before ? "Oh! I see it now. I'm a better " + JobMarket.noun(t) + " for that — level " + after + "."
             : "Huh, clever. I'll try it that way. Thank you, " + name + ".";
     }
 

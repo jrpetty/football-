@@ -278,7 +278,12 @@ public final class Culture {
             f.getNavigation().stop();
             return true;
         }
-        if (f.getNavigation().isDone() || f.tickCount - f.hobbyTick > 60) {
+        int since = f.tickCount - f.hobbyTick;
+        // [crowd488] As near as it gets, with somebody else standing there: a place in a crowd is near enough, and nobody sets out for it again every tick
+        // ("sent over and over, 1 block off", three in a morning round one busker).
+        if (within >= 1.4 && since > 5 && since < 200 && f.getNavigation().isDone() && dx * dx + dz * dz <= (within + 1.3) * (within + 1.3)
+            && Math.abs(f.getY() - spot.getY()) <= 1.5) return true;
+        if (since > 60 || since < 0 || f.getNavigation().isDone() && since > 10) {
             f.walkTo(spot, speed);
             f.hobbyTick = f.tickCount;
         }

@@ -1548,7 +1548,7 @@ public final class FolkTalk {
         }
         if (f.stationTask() == AssistantEntity.StationTask.GUARD && f.onShift()) return "I'm on watch. I can't leave my post.";
         if (life.has(Social.Trait.HARDWORKING) && f.onShift() && !f.offWorkNow()) {
-            return "After my shift, perhaps. The " + f.stationTask().label + " won't do itself.";
+            return "After my shift, perhaps. The " + f.stationTask().work() + " won't do itself.";
         }
         f.startFollowing(p);
         long day = f.level().getDayTime() / 24000L;
@@ -1755,7 +1755,7 @@ public final class FolkTalk {
             return;
         } else {
             List<String> options = new ArrayList<>(List.of(
-                "Lovely evening, " + b.displayNameCap() + ".", "How's the " + b.stationTask().label + " going?",
+                "Lovely evening, " + b.displayNameCap() + ".", "How's the " + b.stationTask().work() + " going?",
                 "My back's killing me.", "Have you tried " + foodWords(a.persona().food()) + "? Delicious.",
                 "Did you hear the news?", "Busy day?", "Not long till bed."));
             if (a.level().isRaining()) options.add("Wet one, isn't it?");

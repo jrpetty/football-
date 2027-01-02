@@ -290,7 +290,10 @@ public final class Persona {
     @Nullable
     public Memory fondest() {
         Memory best = null;
-        for (Memory m : memories) if (m.weight() > 0 && (best == null || m.weight() > best.weight())) best = m;
+        for (Memory m : memories) {
+            if (m.text().startsWith("I'm to be ")) continue;          // [said488] a thing still to come (every candidate's fondest day was being called to this very interview)
+            if (m.weight() > 0 && (best == null || m.weight() > best.weight())) best = m;
+        }
         return best;
     }
 

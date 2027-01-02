@@ -5365,6 +5365,7 @@ public class VillageFolkEntity extends AssistantEntity {
             BlockPos a = b.anchor();
             if (Math.max(Math.abs(a.getX() - c.getX()), Math.abs(a.getZ() - c.getZ())) <= grown + 8) return;
         }
+        if (TownBlocks.anothersNear(level(), id, c, grown)) return;              // [next488] nor round a building of the next town's
         for (AssistantEntity mate : Villages.folkOf(id)) {
             WorkZone o = mate == this ? null : mate.workZone();
             if (o == null) continue;
@@ -9020,13 +9021,13 @@ public class VillageFolkEntity extends AssistantEntity {
         // [left454] A hungry town does not take a farmer off a sown field: one with little on its ground goes, if anybody does.
         if (mine == StationTask.FARM && workZone() != null && shortOfFood(village) && level() instanceof net.minecraft.server.level.ServerLevel sown
             && LeftFields.standing(sown, workZone()).crops() >= LeftFields.KEEPS) {
-            brain("my field's standing and the town's hungry: somebody else for the " + vacancy.label);
+            brain("my field's standing and the town's hungry: somebody else for the " + vacancy.work());
             return false;
         }
 
         // [individual] Not a trade it is frightened of (Fears): the fishing to one not afraid of deep water.
         if (Fears.shuns(this, vacancy)) {
-            brain("leaving the " + vacancy.label + " to somebody braver");
+            brain("leaving the " + vacancy.work() + " to somebody braver");
             return false;
         }
         // Who goes: whoever has worked that trade before goes first. A hand that has never
@@ -9035,7 +9036,7 @@ public class VillageFolkEntity extends AssistantEntity {
         VillageFolkEntity better = betterHandFor(village, vacancy);
         if (better != null && tradeWaits < 2) {
             tradeWaits++;
-            brain("leaving the " + vacancy.label + " to " + better.displayNameCap() + ", who knows it better");
+            brain("leaving the " + vacancy.work() + " to " + better.displayNameCap() + ", who knows it better");
             return false;
         }
         tradeWaits = 0;
@@ -9078,7 +9079,7 @@ public class VillageFolkEntity extends AssistantEntity {
             long day = level().getDayTime() / 24000L;
             Orders.moved(village, day);                // the day's move, now that it has its ground
             Orders.Order o = Orders.current(village);
-            FolkTalk.speak(this, FolkTalk.pick(getRandom(), "The elder wants more hands at the " + vacancy.label + " — off I go!",
+            FolkTalk.speak(this, FolkTalk.pick(getRandom(), "The elder wants more hands for the " + vacancy.work() + " — off I go!",
                 "Orders are orders. " + FolkTalk.cap(vacancy.label) + " it is."));
             Villages.tell(village, day, displayNameCap() + " gave up " + mine.label + " for " + vacancy.label
                 + (o == null ? "" : ", as the elder ordered"));

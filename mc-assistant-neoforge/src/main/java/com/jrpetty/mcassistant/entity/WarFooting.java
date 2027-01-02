@@ -440,7 +440,7 @@ public final class WarFooting {
             Ledger.note(id, VOL + f.getUUID(), was.name());
             f.persona().remember(day, "I volunteered for the watch when " + names(foes(id)) + " threatened us", 7);
             FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), "I'll stand on the wall. Somebody has to.",
-                "Put me down for the watch. I'll not see this town taken.", "A spear for me, then. The " + was.label + " can wait."));
+                "Put me down for the watch. I'll not see this town taken.", "A spear for me, then. " + (was == StationTask.NONE ? "I'd nothing else on." : "The " + was.work() + " can wait.")));
             came.add(f.displayNameCap() + (was == StationTask.NONE ? "" : " (a " + was.title.toLowerCase(Locale.ROOT) + ")"));
         }
         if (!came.isEmpty()) {

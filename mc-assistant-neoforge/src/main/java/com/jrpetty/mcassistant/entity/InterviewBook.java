@@ -291,6 +291,8 @@ public final class InterviewBook extends SavedData {
         transient long nextAt, stageAt, chatterAt;
         transient final List<InterviewScript.Line> lines = new ArrayList<>();
         transient final java.util.Set<UUID> greeted = new java.util.HashSet<>();
+        /** [said488] What has been said this morning: nobody says it again (InterviewScript.fresh). */
+        transient final java.util.Set<String> used = new java.util.HashSet<>();
         transient @Nullable InterviewTable.Table table;
         /** Who is held by it just now (beyond the panel and the candidates): a referee walking over. */
         transient @Nullable UUID referee;

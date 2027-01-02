@@ -659,17 +659,73 @@ public class InterviewGameTests {
             transcript("iv06", iv);
             InterviewBook.Cand c = cand(iv, cole), d = cand(iv, dara);
             String cn = cole.displayNameCap();
-            boolean boasted = false;
-            for (String l : iv.said()) {
-                if (l.startsWith(cn + "|") && (l.contains("no better guard in three towns") || l.contains("knows guard duty like I do"))) boasted = true;
-            }
-            helper.assertTrue(boasted, "Cole boasts");
             helper.assertTrue(said(iv, "I've seen your work, " + cn + "."), "the panel counts");
             helper.assertTrue(c.boast() < 0, "the boast seen through costs it: " + c.boast());
-            helper.assertTrue(said(iv, cn + " — the best in three towns, we're told"), "the huddle remembers it");
+            helper.assertTrue(twice(iv) == null, "nobody says what another has said: " + twice(iv));
             helper.assertTrue(!iv.winner().equals(cole.getUUID()) && c.why().contains("let the work do the talking"),
                 "Cole is told to let the work do the talking: " + c.why());
             helper.assertTrue(d.boast() > 0 && said(iv, "That's no idle boast"), "a boast the record bears out counts: " + d.boast());
+            helper.succeed();
+        });
+    }
+
+    /** [said488] A whole answer (not a "thank you") said twice in one morning, and by whom; or null. */
+    private static String twice(InterviewBook.Interview iv) {
+        java.util.Map<String, String> said = new java.util.HashMap<>();
+        for (String l : iv.said()) {
+            int bar = l.indexOf('|');
+            String who = bar < 0 ? "" : l.substring(0, bar), words = bar < 0 ? l : l.substring(bar + 1);
+            if (words.length() < 45 || words.endsWith("?")) continue;      // (each is asked the same question, and told good morning)
+            String had = said.putIfAbsent(words, who);
+            if (had != null && !had.equals(who)) return had + " and " + who + ": " + words;
+        }
+        return null;
+    }
+
+    // ============================================================ iv18: three who have never done it
+
+    /**
+     * [said488] Ferryman, and nobody in the town has ever rowed: the proud one boasts of what it will be, not of knowing the ferry best; whoever gets it is not
+     * given it for "the most years at it"; no two give the same answer, and nobody on the panel speaks of itself by name.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "iv18_never_done_it")
+    public static void iv18_never_done_it(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        long base = start(level);
+        int x = 13570000;
+        Villages.Village v = town(level, x);
+        Villages.ageForTests(v.id(), Villages.Age.IRON);
+        VillageFolkEntity elder = folk(level, v, x - 4, Z + 6, StationTask.FARM, 3, 58, Social.Trait.GENEROUS, Social.Trait.EASYGOING);
+        VillageFolkEntity cole = folk(level, v, x - 1, Z + 6, StationTask.SMELT, 3, 24, Social.Trait.SOCIABLE, Social.Trait.HARDWORKING);
+        VillageFolkEntity dara = folk(level, v, x + 2, Z + 6, StationTask.SMELT, 3, 36, Social.Trait.HARDWORKING, Social.Trait.GRUMPY);
+        folk(level, v, x + 5, Z + 6, StationTask.FARM, 8, 29, Social.Trait.EASYGOING, Social.Trait.GENEROUS);
+        folk(level, v, x + 5, Z - 6, StationTask.FARM, 2, 40);
+        makings(level, x);
+        Interviews.proudForTests(cole);
+        Interviews.proudForTests(dara);
+        Villages.electElder(v.id(), elder, base / 24000L);
+        InterviewBook.Interview iv = Interviews.stageForTests(level, v, "ferry");
+        helper.assertTrue(iv != null && iv.cands().size() >= 2, "some stand for it: " + (iv == null ? "none" : iv.cands().size()));
+        Kit.log("iv18 " + Interviews.nowForTests(level, v));
+        helper.onEachTick(() -> {
+            level.setDayTime(base + HOUR);
+            Interviews.stepForTests(level, v);
+            if (iv.stage() != InterviewBook.Stage.DONE) {
+                if (helper.getTick() > 5500) {
+                    transcript("iv18", iv);
+                    helper.fail("the interview never finished: " + iv.stage());
+                }
+                return;
+            }
+            transcript("iv18", iv);
+            helper.assertTrue(!said(iv, "most years at it"), "no years at it where there are none");
+            helper.assertTrue(!said(iv, "like I do.") && !said(iv, "smeltery"), "no boast of knowing what it has never done, and a trade named as it is done");
+            helper.assertTrue(twice(iv) == null, "nobody says what another has said: " + twice(iv));
+            for (String l : iv.said()) {
+                int bar = l.indexOf('|');
+                if (bar > 2) helper.assertTrue(!l.substring(bar + 1).contains(l.substring(0, bar) + " could show you") && !l.substring(bar + 1).contains(l.substring(0, bar) + " is better"),
+                    "nobody speaks of itself by name: " + l);
+            }
             helper.succeed();
         });
     }

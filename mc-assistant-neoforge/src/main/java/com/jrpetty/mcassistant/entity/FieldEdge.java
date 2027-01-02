@@ -150,6 +150,8 @@ public final class FieldEdge {
         // [pen487] Never a piece of a building. A field that had grown up to the town's pen had the pen's fence up every minute, as fast as the menders put
         // it back: no pen, and its rancher after the same pig all day.
         if (TownBlocks.buildingAt(level, v, at) != null) return 0;
+        // [next488] Nor of the next town's: its mother's old field lay over Swanhurst's pen, and every dawn the fence went up and was in that town's stores by eight.
+        if (TownBlocks.anothers(level, v, at)) return 0;
         // Only the field's own fence: one with furrows beside it.
         boolean furrows = false;
         for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(at.below().relative(d)).getBlock() instanceof FarmBlock) furrows = true;

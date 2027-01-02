@@ -103,7 +103,7 @@ public final class Smalltalk {
         }
         // Each other's work.
         if (b.stationTask() != AssistantEntity.StationTask.NONE) {
-            String work = b.stationTask().label;
+            String work = b.stationTask().work();
             options.add(() -> new Talk(OwnWays.line(a, "st.work", "work", work), OwnWays.line(b, b.veteranLevel() >= 10 ? "st.work.old" : "st.work.new"), OwnWays.line(a, "st.work.last")));
         }
         // Family.
