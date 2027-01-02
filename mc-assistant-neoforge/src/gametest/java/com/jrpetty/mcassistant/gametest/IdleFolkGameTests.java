@@ -685,6 +685,45 @@ public class IdleFolkGameTests {
         });
     }
 
+    /**
+     * if43: [footing469] The footing of a gate tower at the foot of a drop of twenty-five, and the town's hands at the top of it with no way down: it is laid
+     * from there. (Twenty was the most, and the hand of a gatehouse in a lake under a cliff stood over it all day.)
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 1500, batch = "if43_the_foot_of_the_tower")
+    public static void if43_the_foot_of_the_tower(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.setDayTime(24000L * 2 + 3600);
+        int x = 6336000;
+        UUID id = town(helper, level, x, 12);
+        BlockPos foot = Kit.surface(level, x + 20, Z);
+        for (int dx = 2; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) level.setBlock(foot.offset(dx, 24, dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2);
+        TownJobs.instantForTests(false);
+        com.jrpetty.mcassistant.entity.Busywork.ENABLED = false;
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 10 || t % 10 != 0) return;
+            if (t == 10) {
+                int i = 0;
+                for (com.jrpetty.mcassistant.entity.AssistantEntity f : Villages.folkOf(id)) {
+                    f.moveTo(foot.getX() + 3.5 + i % 2, foot.getY() + 25, foot.getZ() - 4.5 + i * 0.75);
+                    i++;
+                }
+            }
+            boolean there = TownJobs.atWork(level, Villages.get(id), "the town wall", foot, "building the west gatehouse of the town wall");
+            if (!there) {
+                if (t >= 1400) { TownJobs.instantForTests(true); helper.fail("never laid from the top of the drop"); }
+                return;
+            }
+            TownJobs.instantForTests(true);
+            int low = 0;
+            for (com.jrpetty.mcassistant.entity.AssistantEntity f : Villages.folkOf(id)) if (f.blockPosition().closerThan(foot, 8)) low++;
+            Kit.log("[VT] if43 at its work by " + t + ", " + low + " of them at the foot of it");
+            helper.assertTrue(low == 0, "from the top of the drop, and not from the foot: " + low);
+            helper.succeed();
+        });
+    }
+
     /** [tidy446] The tidying is not shelved for the day because one spot of it had nothing in the stores for it: a hand is at the next soon after. */
     @GameTest(template = EMPTY, timeoutTicks = 3000, batch = "if19_tidy_goes_on")
     public static void if19_tidy_goes_on(GameTestHelper helper) {

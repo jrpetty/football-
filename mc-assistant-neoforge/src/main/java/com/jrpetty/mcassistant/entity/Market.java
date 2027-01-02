@@ -1482,15 +1482,19 @@ public final class Market {
         // of it, and nobody was paid for a fortnight.
         int can = Math.max(0, (Ledger.coins(id) - other) / 2) / Math.max(1, price);
         if (can < lots) saveFor(id, "wool", price, now);  // a lot put by for tomorrow
-        lots = Math.min(lots, can);
+        // [goods469] Not the coin for one lot: in goods off its glut, if it has them (TownImports).
+        boolean goods = Ledger.coins(id) < price && Barter.glutWorth(level, v) >= price;
+        if (!goods) lots = Math.min(lots, can);
         if (lots <= 0) return 0;
         // [organic] Bought of a town that has the wool in its stores (TownImports), never minted: nobody has it, nobody sells.
         TownImports.Bought b = TownImports.buy(level, v, Items.WHITE_WOOL, g.bundle(), price, lots, true);
         if (b.lots() <= 0) return 0;
         int paid = b.coins();
-        Businesses.storesIn(id, new ItemStack(Items.WHITE_WOOL), (long) b.items(), paid * 100L);   // [business-books] at what it cost
+        Businesses.storesIn(id, new ItemStack(Items.WHITE_WOOL), (long) b.items(), (paid > 0 ? paid : b.lots() * price) * 100L);   // [business-books] at what it cost
         if (b.items() >= short_) bought(id, "wool");
-        Villages.tell(id, day, "bought " + b.items() + " wool from " + b.from() + " for " + paid + " coin, for the beds");
+        Villages.tell(id, day, "bought " + b.items() + " wool from " + b.from() + " for " + (paid > 0 ? paid + " coin" : "goods out of the stores") + ", for the beds");
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: bought {} wool from {} for {}, for {} beds", Villages.name(id), b.items(), b.from(),
+            paid > 0 ? paid + " coin" : "goods", missing);
         return paid;
     }
 
@@ -1803,7 +1807,7 @@ public final class Market {
      * to drop a lot into the first empty slot it came to, before a half stack of the same further
      * along, and filled chest after chest without topping up the one before.
      */
-    static ItemStack intoStores(ServerLevel level, UUID village, ItemStack stack) {
+    public static ItemStack intoStores(ServerLevel level, UUID village, ItemStack stack) {
         if (TownLod.away(village)) return TownLod.store(village, stack);      // [scale] kept for the town's waking
         Economy.storesIn(village, stack);                                       // a maker's work, item by item
         List<BlockPos> stores = new ArrayList<>(Villages.storeChests(level, village));

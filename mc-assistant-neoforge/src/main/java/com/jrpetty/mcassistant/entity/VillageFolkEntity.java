@@ -3020,6 +3020,11 @@ public class VillageFolkEntity extends AssistantEntity {
     /** [tidy] Tests only: this bed its own, as though it had lain down in it. */
     public void takeBedForTests(BlockPos pos) { takeBed(pos); }
 
+    /** Tests: is this a bed to sleep in at all, and is it free to be had? */
+    public boolean bedFitForTests(BlockPos pos) { return bedFit(pos); }
+
+    public boolean bedOnOfferForTests(BlockPos pos) { return bedOnOffer(pos); }
+
     /** Tests only: a child born this many days ago. */
     public void bornDaysAgo(long days) { bornDay = level().getDayTime() / 24000L - days; }
 
@@ -3034,6 +3039,7 @@ public class VillageFolkEntity extends AssistantEntity {
         // Not a player's guest house, and not another household's home (Homes) — unless it is a bed that
         // household has no need of, which a folk with none of its own may lodge in.
         if (village == null) return true;
+        if (Homes.theNextTownsSleeper(level(), village, pos)) return false;    // [next469]
         if (Villages.inAGuestHouse(village, pos)) return false;
         if (Infirmary.isInfirmaryBed(village, pos)) return false;     // [batchA] kept for the sick and the hurt
         if (Lodge.isLodgeBed(village, pos) && stationTask() != StationTask.CAVE) return false;   // [caves] the cave team's bunks
@@ -3455,6 +3461,7 @@ public class VillageFolkEntity extends AssistantEntity {
     protected boolean bedFit(BlockPos bed) {
         // [emerald] A bed in a village of the game's villagers is a villager's: no folk ever sleeps in one (TwoPeoples).
         if (VanillaVillages.theirs(level(), bed)) return false;
+        if (theNextTowns(bed)) return false;                            // [next469]
         if (!Arrived.here(level(), bed)) return true;                   // out of sight: as it was
         UUID village = ownerId();
         if (village == null) {
@@ -3462,6 +3469,25 @@ public class VillageFolkEntity extends AssistantEntity {
                 bed.getX(), bed.getZ()) - 8;
         }
         return !Villages.buriedBed(level(), village, bed);           // a bed under its house's roof is a home
+    }
+
+    /** [next469] The bed last looked at for being in the next town's house, what came of it, and when. */
+    @Nullable private BlockPos nextTownsBed;
+    private boolean nextTowns;
+    private int nextTownsTick = -100000;
+
+    /**
+     * [next469] Is this bed in a house of the next town's? Two towns whose streets had grown to within a stone's throw of each other each looked for
+     * beds in the ground round it, and each saw its own folk's claims alone: a dozen a night walked home to somebody else in their bed.
+     */
+    private boolean theNextTowns(BlockPos bed) {
+        if (bed.equals(nextTownsBed) && tickCount - nextTownsTick < 1200 && tickCount >= nextTownsTick) return nextTowns;
+        UUID village = ownerId();
+        if (village == null) return false;
+        nextTowns = Homes.inTheNextTowns(level(), village, bed);
+        nextTownsBed = bed.immutable();
+        nextTownsTick = tickCount;
+        return nextTowns;
     }
 
     /** Where its partner sleeps, else one of its parents (a child sleeps by its family). */
@@ -3596,6 +3622,8 @@ public class VillageFolkEntity extends AssistantEntity {
     public boolean onShift() {
         // [batchA] Laid up in bed (Health): no work till it is up.
         if (Health.laidUp(this)) return false;
+        // [outpost469] Through the gateway: its bed is a world away. It gave it up at dusk as one it could not get to, and came home to none.
+        if (NetherRuns.away(this)) return true;
         // Fetching a horse or putting one away (Stables): seen through before bed.
         if (Stables.busy(this)) return true;
         // Walking with the leader (Patrols, by day only): that is the work, assembly or none.
@@ -10544,10 +10572,34 @@ public class VillageFolkEntity extends AssistantEntity {
         if (village == null || heart == null || !(level() instanceof net.minecraft.server.level.ServerLevel sl)) return null;
         Reach walk = Reach.of(sl, village, heart);
         BlockPos via = walk == null ? null : walk.waypoint(blockPosition(), dest, 28);
+        if (via == null && walk != null) via = towardTheEdge(walk, dest);
         // [minersdry] A miner is not led to a stop on the water's edge from up off it (down onto a strip of beach under a bank,
         // with the lake the only way on): it finds its own dry way (FolkNavigation).
         if (via != null && stationTask() == StationTask.MINE && !MineWay.shore(sl, blockPosition()) && MineWay.shore(sl, via)) return null;
         return via == null ? overland(sl, dest) : via;
+    }
+
+    /** [round469] The edge of its town's walked ground nearest where it was last sent out past it. */
+    @Nullable private BlockPos edgeFor, edge;
+
+    /**
+     * [round469] Sent somewhere out past the town's walked ground: by the map to the edge of it nearest there, and over the open country from that. From
+     * the middle of the town as the crow flies, it was the first hill in the way that decided.
+     */
+    @Nullable
+    private BlockPos towardTheEdge(Reach walk, BlockPos dest) {
+        if (edgeFor == null || edgeFor.distSqr(dest) > 64.0) {
+            edgeFor = dest.immutable();
+            edge = walk.nearest(dest, 0, 160);
+        }
+        if (edge == null || edge.distSqr(blockPosition()) < 20.0 * 20.0 || edge.distSqr(dest) + 64.0 > blockPosition().distSqr(dest)) return null;
+        return walk.waypoint(blockPosition(), edge, 28);
+    }
+
+    @Override
+    protected boolean offTheWalkedGround(BlockPos p) {
+        Reach walk = ownerId() == null ? null : Reach.last(ownerId());
+        return walk != null && !walk.reaches(p, 20);
     }
 
     /** [over461] Further than this, and no one look for a way gets there: over the open country a stage at a time. */

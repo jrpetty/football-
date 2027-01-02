@@ -482,6 +482,30 @@ public final class Homes {
         return bed;
     }
 
+    /** [next469] How far from its square a town has houses at the most. */
+    private static final double TOWN_OUT = 340.0;
+
+    /** [next469] Is this bed in a house of another town's, and not in one of this town's own? */
+    static boolean inTheNextTowns(net.minecraft.world.level.Level level, UUID village, BlockPos bed) {
+        Boolean ours = null;
+        for (Villages.Village o : Villages.every()) {
+            if (o.id().equals(village) || !o.dim().equals(level.dimension()) || o.centre().distSqr(bed) > TOWN_OUT * TOWN_OUT) continue;
+            if (homeAt(o.id(), bed) == null) continue;
+            if (ours == null) ours = homeAt(village, bed) != null;
+            return !ours;
+        }
+        return false;
+    }
+
+    /** [next469] Does one of another town's folk call this bed its own? */
+    static boolean theNextTownsSleeper(net.minecraft.world.level.Level level, UUID village, BlockPos bed) {
+        for (Villages.Village o : Villages.every()) {
+            if (o.id().equals(village) || !o.dim().equals(level.dimension()) || o.centre().distSqr(bed) > TOWN_OUT * TOWN_OUT) continue;
+            for (AssistantEntity a : Villages.folkOf(o.id())) if (a.isAlive() && bed.equals(a.bedPos())) return true;
+        }
+        return false;
+    }
+
     /** Whoever of the village calls this bed its own (not this one), or null. */
     @Nullable
     private static AssistantEntity sleeperOf(UUID village, BlockPos bed, AssistantEntity but) {

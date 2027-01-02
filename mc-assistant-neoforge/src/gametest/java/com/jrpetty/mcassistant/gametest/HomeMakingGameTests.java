@@ -1036,6 +1036,48 @@ public class HomeMakingGameTests {
         });
     }
 
+    /**
+     * hm46: [next469] Two towns two hundred blocks apart, and a house of the one's halfway between them: its beds are not the other town's folk's to sleep
+     * in, and one that had taken one gives it up. Nor is a bed in the open that somebody of the next town has called its own.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "hm46_the_next_towns_bed")
+    public static void hm46_the_next_towns_bed(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 2548000, false, 6000);
+        Kit.hold(level, 2548000 + 200, Z, 72);
+        Kit.prepare(level, 2548000 + 200, Z, 72);
+        VillageFolkEntity b = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, 2548000 + 200, Z), 0.0F);
+        helper.assertTrue(b != null && b.ownerId() != null && !b.ownerId().equals(t.id()), "a town of its own over there");
+        helper.runAtTickTime(20, () -> {
+            VillageFolkEntity a = (VillageFolkEntity) Villages.folkOf(t.id()).get(0);
+            BlockPos theirs = house(level, b.ownerId(), b.villageCentre(), -72, 0), ours = house(level, t.id(), t.heart(), 30, 20);
+            Homes.tickForTests(level, t.v());
+            Homes.tickForTests(level, Villages.get(b.ownerId()));
+            BlockPos bed = null, own = null;
+            for (BlockPos q : BlockPos.betweenClosed(theirs.offset(-9, -3, -9), theirs.offset(9, 8, 9))) if (head(level, q)) bed = q.immutable();
+            for (BlockPos q : BlockPos.betweenClosed(ours.offset(-9, -3, -9), ours.offset(9, 8, 9))) if (head(level, q)) own = q.immutable();
+            helper.assertTrue(bed != null && own != null, "beds in both houses: " + bed + ", " + own);
+            boolean fitA = a.bedFitForTests(bed), fitB = b.bedFitForTests(bed), fitOwn = a.bedFitForTests(own);
+            // One of no house's, out in the open between them.
+            BlockPos open = Kit.surface(level, 2548000 + 60, Z + 40);
+            level.setBlock(open, net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2);
+            boolean before = a.bedOnOfferForTests(open);
+            b.takeBedForTests(open);
+            boolean after = a.bedOnOfferForTests(open);
+            Kit.log("hm46 the next town's bed " + bed.toShortString() + ": for us " + fitA + ", for them " + fitB + "; our own " + fitOwn + "; one in the open " + before + ", then theirs " + after);
+            helper.assertTrue(!fitA && fitB && fitOwn, "theirs to them, and ours to us: " + fitA + ", " + fitB + ", " + fitOwn);
+            helper.assertTrue(before && !after, "and one that somebody over there sleeps in is taken: " + before + ", " + after);
+            helper.succeed();
+        });
+    }
+
+    private static boolean head(ServerLevel level, BlockPos q) {
+        net.minecraft.world.level.block.state.BlockState s = level.getBlockState(q);
+        return s.getBlock() instanceof net.minecraft.world.level.block.BedBlock
+            && s.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD;
+    }
+
     /** The beds made up about this house. */
     private static int beds(ServerLevel level, BlockPos at) {
         int n = 0;

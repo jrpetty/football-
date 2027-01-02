@@ -66,6 +66,69 @@ public final class ChunkLoad {
 
     private static final Logger LOG = LogUtils.getLogger();
 
+    /** How long the world may be kept from opening for its towns' ground, at most. */
+    private static final long BEFORE_OPENING_NANOS = 25_000_000_000L;
+
+    /**
+     * [open469] The towns' ground is there before anybody is let loose on it. The world comes back with its towns' chunks asked for and
+     * none of them come, and the first tick began all the same: the first folk to look in a far chest, wonder at the rain or think of its bed
+     * stopped the whole game till that ground was there, and the next one on the next (up to fourteen seconds of it, with the world already on
+     * the player's screen). The same wait, taken here, is behind the loading screen; and shorter, for they all come in side by side.
+     */
+    @SubscribeEvent
+    public static void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
+        com.jrpetty.mcassistant.Guard.run("the ground at opening", () -> beforeOpening(event.getServer(), BEFORE_OPENING_NANOS));
+    }
+
+    /** Waits for the ground the world came back with, and what lies right round it. Returns how many chunks are there. */
+    static int beforeOpening(net.minecraft.server.MinecraftServer server, long most) {
+        java.util.Map<ResourceKey<Level>, java.util.LinkedHashSet<Long>> ground = new java.util.LinkedHashMap<>();
+        synchronized (RELOADED) {
+            for (Key k : RELOADED) ground.computeIfAbsent(k.dimension(), d -> new java.util.LinkedHashSet<>()).add(k.chunk());
+        }
+        if (ground.isEmpty()) return 0;
+        long t0 = System.nanoTime();
+        int there = 0, of = 0;
+        for (java.util.Map.Entry<ResourceKey<Level>, java.util.LinkedHashSet<Long>> e : ground.entrySet()) {
+            ServerLevel level = server.getLevel(e.getKey());
+            if (level == null) continue;
+            // (A chunk that ticks brings the ones beside it too, and a house over the edge is read there as well.)
+            java.util.LinkedHashSet<Long> all = new java.util.LinkedHashSet<>(e.getValue());
+            for (long c : e.getValue()) {
+                for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) all.add(ChunkPos.asLong(ChunkPos.getX(c) + dx, ChunkPos.getZ(c) + dz));
+            }
+            of += all.size();
+            for (long c : all) {
+                if (System.nanoTime() - t0 > most) break;
+                level.getChunk(ChunkPos.getX(c), ChunkPos.getZ(c));
+                there++;
+            }
+        }
+        // And the drawings of what stands on it, which were all read in the first tick or two (three seconds of it).
+        long t1 = System.nanoTime();
+        int drawn = 0;
+        for (String s : com.jrpetty.mcassistant.village.Ledger.structures()) {
+            if (System.nanoTime() - t0 > most) break;
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.span(s, true);
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.span(s, false);
+            drawn++;
+        }
+        LOG.info("[MCA-CHUNKS] the towns' ground before the world opens: {} of {} chunks there in {} ms; {} drawings read in {} ms", there, of,
+            (t1 - t0) / 1_000_000L, drawn, (System.nanoTime() - t1) / 1_000_000L);
+        return there;
+    }
+
+    /** Tests: the world opened with this one chunk kept from before. How many chunks were there by the time it opened. */
+    public static int openedForTests(ServerLevel level, int cx, int cz) {
+        Key k = new Key(level.dimension(), new UUID(469L, 469L), ChunkPos.asLong(cx, cz));
+        synchronized (RELOADED) { RELOADED.add(k); }
+        try {
+            return beforeOpening(level.getServer(), BEFORE_OPENING_NANOS);
+        } finally {
+            synchronized (RELOADED) { RELOADED.remove(k); }
+        }
+    }
+
     /** How many chunks may be being generated on our behalf at once. */
     private static final int IN_FLIGHT = 4;
     /** Chunks already on hand are forced this many a tick: it costs microseconds. */

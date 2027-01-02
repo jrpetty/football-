@@ -167,6 +167,14 @@ public final class Ledger extends SavedData {
         return all == null ? List.of() : new ArrayList<>(all);
     }
 
+    /** [open469] Every kind of building that stands anywhere, by the name of its drawing. */
+    public static java.util.Set<String> structures() {
+        Ledger l = of();
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        if (l != null) for (List<Building> all : l.buildings.values()) for (Building b : all) out.add(b.structure());
+        return out;
+    }
+
     /** The village is gone: forget its buildings. */
     public static void forget(UUID village) {
         Ledger l = of();

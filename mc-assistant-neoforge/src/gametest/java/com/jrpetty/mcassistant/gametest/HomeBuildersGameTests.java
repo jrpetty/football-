@@ -547,6 +547,47 @@ public class HomeBuildersGameTests {
     }
 
     /**
+     * hbd34: [round469] A bank that is more than half a minute to the end of at a stroll, and the best trodden spots of the town a little way along it: whoever is on the way round keeps to it
+     * till it is there. Every half minute it was off to the trodden spot again, and round again from there.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 4000, batch = "hbd34_keeps_to_the_way_round")
+    public static void hbd34_keeps_to_the_way_round(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DAYLIGHT).set(false, level.getServer());
+        level.setDayTime(2000);
+        int x = 6192000, z = 60000;
+        Kit.hold(level, x, z, 120);
+        Kit.prepare(level, x, z, 120);
+        BlockPos heart = Kit.surface(level, x, z);
+        for (int dz = -104; dz <= 92; dz++) {
+            for (int w = 0; w < 3; w++) for (int y = 0; y < 5; y++) level.setBlock(heart.offset(-24 - w, y, dz), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2);
+        }
+        VillageFolkEntity f = VillageFolkSpawnerBlock.raise(level, heart, 0.0F);
+        BlockPos far = heart.offset(-70, 0, 0);
+        final double[] south = { 0, 0 };
+        final int[] back = { 0 };
+        helper.onEachTick(() -> {
+            long t = helper.getTick();
+            if (t < 40) return;
+            f.trodForTests(heart.offset(-18, 0, -28), 5000);
+            f.trodForTests(heart.offset(-18, 0, 28), 5000);
+            f.boundForTests(20L);
+            if (t % 20 == 0 && f.getNavigation().isDone()) f.walkTo(far, 0.55D);
+            double at = Math.abs(f.getZ() - z);
+            if (at > south[0]) south[0] = at;
+            if (f.getX() > x - 24 && at < south[0] - 20.0) { back[0]++; south[0] = at; }           // turned back from the way round
+            if (t % 250 == 0) Kit.log("hbd34 @" + t + " at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + ", turned back " + back[0] + " times; next stop " + f.wayForTests(far));
+            if (f.blockPosition().distSqr(far) <= 25.0) {
+                Kit.log("hbd34 round the bank by " + t + ", turned back " + back[0] + " times");
+                helper.assertTrue(back[0] == 0, "straight round, with no turning back: " + back[0]);
+                helper.succeed();
+            }
+            if (t == 3900) helper.fail("never got round: at " + (f.getBlockX() - x) + "," + (f.getBlockZ() - z) + ", turned back " + back[0] + " times");
+        });
+    }
+
+    /**
      * [round432] The same long bank, and the lot of a house on the far side of it: its builder goes round by the town's way and lays
      * the first of it there on its own feet. (It walked up to the bank, stood, and gave the lot up: "I can't get to the ground for it".)
      */

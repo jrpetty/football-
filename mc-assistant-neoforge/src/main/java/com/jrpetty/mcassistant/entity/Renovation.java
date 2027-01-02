@@ -756,6 +756,11 @@ public final class Renovation {
         public int apply(ServerLevel level, Villages.Village v, Ledger.Building b, List<Work> work, int budget, boolean free, String[] waits) {
             int n = 0;
             boolean night = !free && level.getDayTime() % 24000L >= 12500L && level.getDayTime() % 24000L < 23500L;
+            // [hitch469] What the stores are out of is asked for once, and a block that was not wanted where it was meant for stays in hand for the next
+            // place. Every chest in town was gone through again for each block of a whole house: a second and a half, with the game stood still.
+            java.util.Set<Blueprints.Style> none = java.util.EnumSet.noneOf(Blueprints.Style.class);
+            java.util.Set<String> noParts = new java.util.HashSet<>();
+            java.util.Map<Blueprints.Style, BlockState> hand = new java.util.EnumMap<>(Blueprints.Style.class);
             for (Work w : work) {
                 if (n >= budget) break;
                 BlockState now = level.getBlockState(w.pos());
@@ -784,15 +789,18 @@ public final class Renovation {
                             Item first = ranked.isEmpty() ? Items.COBBLESTONE : ranked.get(0);
                             laid = first instanceof BlockItem bi ? bi.getBlock().defaultBlockState() : Blocks.COBBLESTONE.defaultBlockState();
                         } else {
-                            laid = Materials.take(level, v, p.style());
+                            if (none.contains(p.style())) continue;
+                            laid = hand.remove(p.style());
+                            if (laid == null) laid = Materials.take(level, v, p.style());
+                            if (laid == null) none.add(p.style());
                         }
                         if (laid == null) { waits[0] = "building blocks fit for it"; continue; }
                         if (now.is(laid.getBlock())) {                     // what it would lay is there already: nothing to do
-                            if (!free) Crafts.giveBack(level, v, laid.getBlock().asItem(), 1);
+                            if (!free) hand.put(p.style(), laid);
                             continue;
                         }
                         if (!now.isAir() && !BuildGoal.soft(now)) {
-                            if (!clear(level, v, w.pos(), free)) { if (!free) Crafts.giveBack(level, v, laid.getBlock().asItem(), 1); continue; }
+                            if (!clear(level, v, w.pos(), free)) { if (!free) hand.put(p.style(), laid); continue; }
                         }
                         level.setBlock(w.pos(), BuildGoal.orient(laid, p, b.facing(), level, w.pos()), 3);
                         n++;
@@ -801,12 +809,16 @@ public final class Renovation {
                         BuildGoal.Placement p = w.cell();
                         if (p == null) continue;
                         if (p.part() == BuildGoal.Part.BED && night) continue;
+                        String kind = p.part().name() + "|" + p.style().name();
+                        if (noParts.contains(kind)) continue;
                         int did = part(level, v, b, p, now, free);
+                        if (did < 0) noParts.add(kind);
                         if (did > 0) n++;
                         else if (did < 0 && essential(p.part())) waits[0] = BuildGoal.Part.values()[p.part().ordinal()].name().toLowerCase(java.util.Locale.ROOT);
                     }
                 }
             }
+            for (BlockState left : hand.values()) Crafts.giveBack(level, v, left.getBlock().asItem(), 1);
             return n;
         }
 
@@ -832,12 +844,10 @@ public final class Renovation {
 
         /** A door, a window, a ladder, a light, a rug... put in from the stores. 1 done, -1 waiting on the stores, 0 not now. */
         static int part(ServerLevel level, Villages.Village v, Ledger.Building b, BuildGoal.Placement p, BlockState now, boolean free) {
-            if (!now.isAir() && !BuildGoal.soft(now)) {
-                if (!clear(level, v, p.pos(), free)) return 0;
-            }
             BuildGoal.Part part = p.part();
             if (part == BuildGoal.Part.WATER || part == BuildGoal.Part.STOREHOUSE) return 0;
             BlockState st;
+            Item had = null;
             if (free) {
                 st = freePart(part, p);
             } else {
@@ -847,12 +857,21 @@ public final class Renovation {
                 if (got.isEmpty() && part == BuildGoal.Part.DOOR && Crafts.usePlanks(level, v, 6)) got = new ItemStack(Items.OAK_DOOR);
                 if (got.isEmpty()) return -1;
                 st = got.getItem() instanceof BlockItem bi ? bi.getBlock().defaultBlockState() : null;
+                had = got.getItem();
             }
             if (st == null) return 0;
+            // [hitch469] (What stands there comes down once the new one is in hand, and not before: a wall was left open for want of its pane.)
+            if (!now.isAir() && !BuildGoal.soft(now) && !clear(level, v, p.pos(), free)) {
+                if (had != null) Crafts.giveBack(level, v, had, 1);
+                return 0;
+            }
             if (part == BuildGoal.Part.BED) {
                 Direction lie = lie(p, b.facing());
                 BlockPos head = p.pos().relative(lie);
-                if (!level.getBlockState(head).canBeReplaced()) return 0;
+                if (!level.getBlockState(head).canBeReplaced()) {
+                    if (had != null) Crafts.giveBack(level, v, had, 1);
+                    return 0;
+                }
                 BlockState bed = st.setValue(BedBlock.FACING, lie);
                 level.setBlock(p.pos(), bed.setValue(BedBlock.PART, BedPart.FOOT), 2 | 16);
                 level.setBlock(head, bed.setValue(BedBlock.PART, BedPart.HEAD), 3);
@@ -866,7 +885,11 @@ public final class Renovation {
             } else {
                 st = BuildGoal.orient(st, p, b.facing(), level, p.pos());
             }
-            if (part == BuildGoal.Part.DOOR) return BuildGoal.hangDoor(level, p.pos(), st) ? 1 : 0;
+            if (part == BuildGoal.Part.DOOR) {
+                if (BuildGoal.hangDoor(level, p.pos(), st)) return 1;
+                if (had != null) Crafts.giveBack(level, v, had, 1);
+                return 0;
+            }
             level.setBlock(p.pos(), st, 3);
             return 1;
         }

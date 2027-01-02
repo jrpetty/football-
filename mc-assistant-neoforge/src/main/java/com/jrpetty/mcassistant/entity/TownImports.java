@@ -8,6 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
@@ -52,7 +53,9 @@ public final class TownImports {
             int spare = Market.stock(sl, s.id(), what) - reserve(item, lot);
             int k = Math.min(maxLots - lots, spare / lot);
             // [eras] Either town without coin: the buyer pays in goods off its glut, at what each is worth (Barter).
-            boolean inKind = pricePerLot > 0 && (!EconomyEra.coin(buyer.id()) || !EconomyEra.coin(s.id()));
+            // [goods469] And a town with coin of its own and none of it left, the same: a town of three hundred that owed for months and had a barn full of
+            // timber and stone bought no wool for its beds, its neighbour's chests of it a morning's walk off.
+            boolean inKind = pricePerLot > 0 && (!EconomyEra.coin(buyer.id()) || !EconomyEra.coin(s.id()) || Ledger.coins(buyer.id()) < pricePerLot);
             if (pricePerLot > 0) k = Math.min(k, inKind ? (int) (Barter.glutWorth(level, buyer) / pricePerLot) : Ledger.coins(buyer.id()) / pricePerLot);
             if (k <= 0) continue;
             if (!TownWork.take(sl, s, what, k * lot)) continue;
@@ -91,6 +94,28 @@ public final class TownImports {
             Mint.make(Mint.Reason.BOUGHT, new ItemStack(item, items));
         }
         return new Bought(lots, items, coins, String.join(" and ", from));
+    }
+
+    /** [goods469] Could this town pay that one so much, in coin or in goods off its glut? */
+    static boolean couldPay(ServerLevel level, Villages.Village buyer, UUID seller, int worth) {
+        return EconomyEra.coin(buyer.id()) && EconomyEra.coin(seller) && Ledger.coins(buyer.id()) >= worth || Barter.glutWorth(level, buyer) >= worth;
+    }
+
+    /** [goods469] What one town pays another for something bought of it, in coin if both have any, or else in goods. In words, or null if it could not. */
+    @javax.annotation.Nullable
+    static String pay(ServerLevel level, Villages.Village buyer, UUID seller, int worth) {
+        if (EconomyEra.coin(buyer.id()) && EconomyEra.coin(seller) && Ledger.coins(buyer.id()) >= worth) {
+            int paid = Ledger.takeCoins(buyer.id(), worth);
+            Ledger.addCoins(seller, paid);
+            Economy.sold(seller, paid);
+            Economy.spent(buyer.id(), paid);
+            CoinCensus.flow(buyer.id(), CoinCensus.Flow.IMPORT, paid);
+            CoinCensus.flow(seller, CoinCensus.Flow.EXPORT, paid);
+            return paid + " coin";
+        }
+        Villages.Village s = Villages.get(seller);
+        ServerLevel sl = s == null ? null : level.getServer().getLevel(s.dim());
+        return sl != null && Barter.payInKind(level, buyer, sl, s, worth) > 0 ? "goods" : null;
     }
 
     /**

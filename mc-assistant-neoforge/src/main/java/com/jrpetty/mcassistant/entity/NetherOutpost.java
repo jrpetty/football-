@@ -68,6 +68,21 @@ public final class NetherOutpost {
             return at(Math.max(0, w / 2 - 1), 1, 0);
         }
 
+        /** [outpost469] Where on the floor inside to stand to get at this block of the room: the nearest of it, not the frame's own line. */
+        public BlockPos standFor(BlockPos p) {
+            BlockPos best = inside();
+            double near = best.distSqr(p);
+            for (int a = -2; a <= w + 1; a++) {
+                for (int c = -1; c <= 2; c++) {
+                    if (c == 0 && a >= -1 && a <= w) continue;
+                    BlockPos q = at(a, c, 0);
+                    if (q.getX() == p.getX() && q.getZ() == p.getZ() && p.getY() <= q.getY() + 1) continue;      // (not in the cell it is to fill)
+                    if (q.distSqr(p) < near) { near = q.distSqr(p); best = q; }
+                }
+            }
+            return best;
+        }
+
         /** Is this one of the portal's blocks (or its frame)? */
         public boolean has(BlockPos p) {
             for (int a = -1; a <= w; a++) for (int up = -1; up <= h; up++) if (at(a, 0, up).equals(p)) return true;
@@ -317,12 +332,22 @@ public final class NetherOutpost {
             return left > 0;
         }
         BlockPos p = best.pos();
-        double reach = quick ? 64.0 : 5.5 * 5.5;
+        // [outpost469] Up to it, over the floor inside, and not always to the one spot before the portal: from there the far corners of the walls were
+        // a hand's breadth out of reach, and the whole team stood and looked at the last of them all day. One it cannot get up to (the rock
+        // inside not cut away yet) it leans further for the longer it waits, and after a minute the room is left as it is.
+        long now = level.getGameTime();
+        if (leg.laidAt < 0) leg.laidAt = now;
+        long waited = now - leg.laidAt;
+        double reach = quick ? 64.0 : waited > 400L ? 12.0 * 12.0 : waited > 160L ? 8.0 * 8.0 : 5.5 * 5.5;
         if (near > reach) {
-            if (f.getNavigation().isDone() || level.getGameTime() - leg.stillTick > 40) {
-                BlockPos stand = room.inside();
+            if (waited > 1200L && leading) {
+                finish(level, f, r, room, left);
+                return false;
+            }
+            if (f.getNavigation().isDone() || now - leg.stillTick > 40) {
+                BlockPos stand = (waited / 80L) % 2 == 0 ? room.standFor(p) : room.inside();
                 f.getNavigation().moveTo(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 1.0D);
-                leg.stillTick = level.getGameTime();
+                leg.stillTick = now;
             }
             if (near > 12 * 12 && level.getGameTime() - leg.stillTick > 200) {
                 f.getMoveControl().setWantedPosition(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 1.0D);
@@ -331,6 +356,7 @@ public final class NetherOutpost {
             return true;
         }
         f.getLookControl().setLookAt(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
+        leg.laidAt = now;
         switch (best.kind()) {
             case FLOOR, WALL, ROOF -> place(level, f, r, p, Blocks.COBBLESTONE.defaultBlockState());
             case CLEAR -> {
@@ -427,6 +453,12 @@ public final class NetherOutpost {
         return null;
     }
 
+    /** [outpost469] Its hour come with the room not done: kept as it is, to go on with the next time. */
+    static void leaveIt(ServerLevel level, VillageFolkEntity lead, NetherRuns.Run r) {
+        Room room = room(r.village);
+        if (room != null && !room.built()) finish(level, lead, r, room, countLeft(level, r.village, room));
+    }
+
     /** The room done (or as done as the cobblestone allowed): kept with the town, noted, told. */
     static void finish(ServerLevel level, VillageFolkEntity lead, NetherRuns.Run r, Room room, int left) {
         long day = level.getDayTime() / 24000L;
@@ -442,8 +474,11 @@ public final class NetherOutpost {
             FolkTalk.speak(lead, FolkTalk.pick(lead.getRandom(), "There. Four walls, a roof and a door between us and the Nether. Now, to work.",
                 "The outpost's done. Whatever happens out there, this is where we come back to."));
         } else {
-            Villages.tell(r.village, day, "the Nether runners began an outpost round the portal on the far side, and ran out of cobblestone");
-            FolkTalk.speak(lead, "That's all the cobblestone. It'll keep the worst off; we finish it next time.");
+            boolean out = true;
+            for (VillageFolkEntity m : NetherRuns.here(level, r)) if (m.countMatching(s -> s.is(Items.COBBLESTONE)) > 0) out = false;
+            Villages.tell(r.village, day, "the Nether runners began an outpost round the portal on the far side, and " + (out ? "ran out of cobblestone" : "left the rest of it for next time"));
+            FolkTalk.speak(lead, out ? "That's all the cobblestone. It'll keep the worst off; we finish it next time."
+                : "That'll have to do for today. It'll keep the worst off; we finish it next time.");
         }
         NetherRuns.LOG.info("[MCA-NETHER] the outpost of {} {} ({} blocks placed, {} left)", Villages.name(r.village), whole ? "built" : "half built", r.placed, left);
     }

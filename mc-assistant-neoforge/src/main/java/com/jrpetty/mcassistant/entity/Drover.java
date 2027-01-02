@@ -50,6 +50,8 @@ public final class Drover {
         final BlockPos pen;
         final long started;
         boolean leading;
+        /** [goods469] The town it is being bought of (paid for when it is home), or null. */
+        @Nullable UUID of;
         /** Fetched by its feed held out, not on a lead: what it is holding, and what it held before. */
         @Nullable ItemStack lure;
         ItemStack heldBefore = ItemStack.EMPTY;
@@ -417,17 +419,23 @@ public final class Drover {
      */
     @Nullable
     private static Animal spareSheep(VillageFolkEntity f, ServerLevel level, BlockPos pen, int within) {
+        return spareSheep(f, level, pen, within, f.ownerId(), FLOCK + 2);
+    }
+
+    /** As above, off the pastures of this town (its own, or the next), where there are so many sheep or more. */
+    @Nullable
+    private static Animal spareSheep(VillageFolkEntity f, ServerLevel level, BlockPos pen, int within, UUID of, int enough) {
         long today = level.getDayTime() / 24000L;
         Animal best = null;
         double nearest = Double.MAX_VALUE;
         java.util.Set<BlockPos> looked = new java.util.HashSet<>();
-        for (AssistantEntity x : Villages.folkOf(f.ownerId())) {
+        for (AssistantEntity x : Villages.folkOf(of)) {
             if (x == f || x.stationTask() != StationTask.RANCH || x.workZone() == null) continue;
             BlockPos c = x.workZone().center();
             double way = Math.sqrt(c.distSqr(pen));
             if (way < 12.0 || way > within || way >= nearest || !looked.add(c) || !Land.areaLoaded(level, c, 8)) continue;
             List<Sheep> flock = level.getEntitiesOfClass(Sheep.class, new AABB(c).inflate(8, 6, 8), a -> a.isAlive() && !a.isBaby());
-            if (flock.size() < FLOCK + 2) continue;
+            if (flock.size() < enough) continue;
             Sheep one = null;
             for (Sheep a : flock) {
                 if (!a.getTags().contains(HERD) || a.hasCustomName() || a.isLeashed() || a.isInLove() || spokenFor(f, a)
@@ -439,6 +447,45 @@ public final class Drover {
         return best;
     }
 
+    /** [goods469] How far off the next town's pasture may lie for a sheep to be bought there and walked home, and what one costs (coin, or its worth in goods). */
+    static final int DROVE = 220, SHEEP_PRICE = 5;
+    /** And how far when it sets out by the middle of the morning: a good quarter of a day there and back, and home well before dark. */
+    private static final int FAR_DROVE = 300;
+    private static final long FAR_DROVE_BY = 4000L;
+
+    /**
+     * [goods469] Nothing wild and nothing to spare in its own town: a sheep bought of the next. A town of three hundred had six ranchers and four sheep,
+     * everything wild for a hundred blocks round long since in somebody's pen, and thirty beds wanting for the wool; its neighbour kept eighty-five.
+     * Not of a town it is at war with or has shut its trade to; and a town that wants wool itself keeps its ten to a pasture.
+     */
+    private static boolean buySheep(VillageFolkEntity f, ServerLevel level, BlockPos pen) {
+        Villages.Village v = Villages.get(f.ownerId());
+        if (v == null) return false;
+        Animal best = null;
+        Villages.Village of = null;
+        for (Villages.Village o : Villages.every()) {
+            if (o.id().equals(v.id()) || !o.dim().equals(level.dimension()) || Wars.atWar(v.id(), o.id()) || Rivalry.embargoed(v.id(), o.id())) continue;
+            if (!TownImports.couldPay(level, v, o.id(), SHEEP_PRICE)) continue;
+            Animal a = spareSheep(f, level, pen, Math.floorMod(level.getDayTime(), 24000L) < FAR_DROVE_BY ? FAR_DROVE : DROVE, o.id(), Math.max(FLOCK + 2, sheepKept(o.id()) + 1));
+            if (a == null || best != null && a.distanceToSqr(pen.getCenter()) >= best.distanceToSqr(pen.getCenter())) continue;
+            best = a;
+            of = o;
+        }
+        if (best == null || !bringBack(f, level, best, pen, "off to buy a sheep of " + Villages.name(of.id()))) return false;
+        DRIVES.get(f.getUUID()).of = of.id();
+        String town = Villages.name(of.id());
+        FolkTalk.speak(f, FolkTalk.pick(f.getRandom(), town + " has more sheep than it can count. I'm off to buy one.",
+            "Empty pen, full pens at " + town + ". I know where I'm going.",
+            "I'll walk to " + town + " and come back with a sheep.",
+            "No wool without a sheep. " + town + " will sell me one.",
+            "Off to " + town + " for a sheep. Keep the gate shut behind me.",
+            "There's nothing wild left round here. I'll buy from " + town + ".",
+            "A sheep from " + town + " today, a flock by spring."));
+        return true;
+    }
+
+    /** [goods469] So many beds short, and two sheep to a pasture will not do. */
+    private static final int BEDS_MANY = 8;
     /** How far the rancher looks for wild animals. */
     static final int RANGE = 48;
     /**
@@ -479,9 +526,11 @@ public final class Drover {
         // A pair to breed is enough — unless none of it is sheep: the wool is the village's beds.
         // [fletcher] And a pair of hens where the town keeps a fletcher: the coop's feathers are its arrows' flights.
         boolean hens = Fletchers.keeps(village) && herd.getOrDefault(EntityType.CHICKEN, 0) < 2;
-        if (pair && herd.getOrDefault(EntityType.SHEEP, 0) >= 2 && !hens) return false;
+        // [goods469] And a flock of six while a town is many beds short: two to a pasture is what four sheep and thirty folk on the floor had come of.
+        int flock = Market.bedsShort(village) >= BEDS_MANY ? 6 : 2;
+        if (pair && herd.getOrDefault(EntityType.SHEEP, 0) >= flock && !hens) return false;
         long today = level.getDayTime() / 24000L;
-        boolean sheep = herd.getOrDefault(EntityType.SHEEP, 0) < 2;
+        boolean sheep = herd.getOrDefault(EntityType.SHEEP, 0) < flock;
         EntityType<?> only = !pair ? null : sheep ? EntityType.SHEEP : EntityType.CHICKEN;
         // [wool424] Sheep before anything else while the town has folk with no bed of their own.
         boolean woolFirst = sheep && (only == null || only == EntityType.SHEEP) && (Settlers.unhoused(village) > 0 || Market.bedsShort(village) > 0);
@@ -491,6 +540,7 @@ public final class Drover {
         Animal spare = wild == null && woolFirst ? spareSheep(f, level, pen, longWay ? FAR : RANGE) : null;
         if (spare != null && bringBack(f, level, spare, pen, "bringing a sheep over from a neighbour's pasture to start a flock")) return true;
         if (wild == null && woolFirst && longWay) wild = wild(f, level, pen, herd, today, EntityType.SHEEP, FAR);
+        if (wild == null && woolFirst && longWay && buySheep(f, level, pen)) return true;
         if (wild == null) wild = wild(f, level, pen, herd, today, only, RANGE);
         if (wild == null && longWay && !pair) wild = wild(f, level, pen, herd, today, null, FAR);
         // Feed held out is how anybody fetches a sheep home: a lead only when there is none to hand.
@@ -879,6 +929,10 @@ public final class Drover {
             f.brain(ours ? "brought the stray " + kind(a) + " back" : "brought a wild " + kind(a) + " home to the pen");
             Links.again(f);                                               // and off for the next, without waiting its two minutes
             UUID village = f.ownerId();
+            if (d.of != null && village != null && f.level() instanceof ServerLevel level) {
+                bought(f, level, village, d);
+                return;
+            }
             LOG.info("[MCA-HERD] {}: {} brought {} {} to the pasture at {} in {}s", Villages.name(village), f.displayNameCap(), ours ? "back the" : "home a wild",
                 kind(a), d.pen.toShortString(), (f.level().getGameTime() - d.started) / 20);
             if (village != null && !ours) {
@@ -887,6 +941,18 @@ public final class Drover {
                         + feed(d.lure) : " on a lead") + ".");
             }
         }
+    }
+
+    /** [goods469] The sheep is home: the town it was bought of has its price. */
+    private static void bought(VillageFolkEntity f, ServerLevel level, UUID village, Drive d) {
+        Villages.Village v = Villages.get(village);
+        String paid = v == null ? null : TownImports.pay(level, v, d.of, SHEEP_PRICE);
+        long day = level.getDayTime() / 24000L;
+        f.brain("home with a sheep from " + Villages.name(d.of));
+        LOG.info("[MCA-HERD] {}: {} bought a sheep of {} for {} and walked it to the pasture at {} in {}s", Villages.name(village), f.displayNameCap(),
+            Villages.name(d.of), paid == null ? "nothing (it had nothing left to give)" : paid, d.pen.toShortString(), (level.getGameTime() - d.started) / 20);
+        Villages.tell(village, day, f.displayNameCap() + " walked home a sheep bought of " + Villages.name(d.of) + (paid == null ? "" : " for " + paid) + ".");
+        Villages.tell(d.of, day, "sold a sheep to " + Villages.name(village) + (paid == null ? "" : " for " + paid));
     }
 
     /** The adult animals in the pen, by kind. */

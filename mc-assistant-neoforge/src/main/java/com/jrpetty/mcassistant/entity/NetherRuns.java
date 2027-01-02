@@ -294,6 +294,8 @@ public final class NetherRuns {
         /** When a helper took up the block it has claimed (its own minute to get at it, not the leader's). */
         long claimSince = -1;
         @Nullable UUID foe;
+        /** [outpost469] When it last laid or cut a block of the outpost. */
+        long laidAt = -1;
         /** What came into its pack out of the Nether (the haul it carries), by item. */
         final Map<Item, Integer> got = new HashMap<>();
     }
@@ -719,6 +721,12 @@ public final class NetherRuns {
             case ARRIVE -> arrive(server, level, f, r, leg, lead);
             case OUTPOST -> {
                 if (!nether) { toGate(home, v, f, r, leg, lead); return; }
+                // [outpost469] Home at the hour whatever is left of it: three of them stood in a room a block short of finished from noon to midnight.
+                if (leading && level.getDayTime() >= r.turnAt) {
+                    NetherOutpost.leaveIt(level, f, r);
+                    turnBack(server, r, f, "it was time to head home");
+                    return;
+                }
                 if (NetherOutpost.work(level, f, r, leg, leading)) return;
                 if (leading) {
                     r.phase(Run.Phase.WORK, now);

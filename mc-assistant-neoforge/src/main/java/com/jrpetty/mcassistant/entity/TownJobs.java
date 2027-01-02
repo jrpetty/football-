@@ -508,7 +508,7 @@ public final class TownJobs {
         // was all that counted, whatever this said, and hand after hand stood on a ledge seven over its work till its turn ran out.)
         double over = f.getY() - at.getY();
         boolean stuckNear = (c.unreach || now - c.sentAt > 600L) && f.getNavigation().isDone() && beside(f, at, REACH * 2 + 2)
-            && over >= -8 && over <= 20;
+            && over >= -8 && over <= (wall(works) ? 30 : 20);              // [footing469] (the foot of a gate tower in a lake, twenty-one under its top)
         boolean round = sameArea && c.pieces > 0 && c.round != null && now - c.roundAt < 160L && beside(f, c.at, REACH * 2);   // [laid418] at the far side of the job
         if (near(f, at, REACH) || stuckNear || round) {
             // [idle418] And a bridge's hand, stood on the bank all morning for want of a plank for it.

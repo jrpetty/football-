@@ -761,6 +761,70 @@ public class DaysWorkGameTests {
         });
     }
 
+    /**
+     * dw21: [goods469] a town short of beds with a rancher, no sheep, nothing wild about, no coin left, and timber to spare; the next town with thirteen on a
+     * pasture a hundred and forty blocks off: the rancher walks over, leads a pair home one at a time, and the next town has timber for them. Its
+     * wool, too, is paid for in timber.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 15000, batch = "dw21_a_flock_bought")
+    public static void dw21_a_flock_bought(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 120000;
+        VillageFolkEntity b = town(helper, level, x, 1, StationTask.RANCH).get(0);
+        Kit.hold(level, x + 95, Z, 190);
+        Kit.prepare(level, x + 190, Z, 72);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x + 190, Z), 0.0F);
+        helper.assertTrue(a != null && a.ownerId() != null && !a.ownerId().equals(b.ownerId()), "a town of its own over there");
+        a.ensurePersona();
+        a.setJob(StationTask.RANCH);
+        a.keepTradeForTests();
+        java.util.UUID poor = b.ownerId(), rich = a.ownerId();
+        BlockPos flock = Kit.surface(level, x + 164, Z + 8), bare = Kit.surface(level, x + 26, Z + 8);
+        for (net.minecraft.world.entity.animal.Animal w : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+            new net.minecraft.world.phys.AABB(flock).inflate(260, 60, 130))) w.discard();
+        a.assignPlot(WorkZone.around(flock, 6, WorkZone.DEFAULT_DEPTH), "the pasture");
+        b.assignPlot(WorkZone.around(bare, 6, WorkZone.DEFAULT_DEPTH), "the bare pasture");
+        b.insertItem(new ItemStack(Items.WHEAT, 8));
+        for (int i = 0; i < 13; i++) sheep(level, flock.offset(i % 4 - 1, 0, i / 4 - 1), true).setPersistenceRequired();
+        com.jrpetty.mcassistant.entity.EconomyEra.setForTests(poor, com.jrpetty.mcassistant.entity.EconomyEra.Stage.COIN, com.jrpetty.mcassistant.entity.EconomyEra.Route.MARKET);
+        com.jrpetty.mcassistant.entity.EconomyEra.setForTests(rich, com.jrpetty.mcassistant.entity.EconomyEra.Stage.COIN, com.jrpetty.mcassistant.entity.EconomyEra.Route.MARKET);
+        com.jrpetty.mcassistant.village.Ledger.takeCoins(poor, com.jrpetty.mcassistant.village.Ledger.coins(poor));
+        for (int i = 0; i < 6; i++) com.jrpetty.mcassistant.entity.Market.intoStores(level, poor, new ItemStack(Items.OAK_LOG, 64));
+        com.jrpetty.mcassistant.entity.Market.intoStores(level, rich, new ItemStack(Items.WHITE_WOOL, 64));
+        java.util.function.Predicate<ItemStack> wool = s -> s.is(Items.WHITE_WOOL), logs = s -> s.is(Items.OAK_LOG);
+        int woolThen = com.jrpetty.mcassistant.entity.Market.stock(level, poor, wool), logsThen = com.jrpetty.mcassistant.entity.Market.stock(level, rich, logs);
+        int had = com.jrpetty.mcassistant.entity.Market.stock(level, poor, logs);
+        var bought = com.jrpetty.mcassistant.entity.TownImports.buy(level, com.jrpetty.mcassistant.entity.Villages.get(poor), Items.WHITE_WOOL, 8, 4, 1, true);
+        int logsPaid = com.jrpetty.mcassistant.entity.Market.stock(level, rich, logs) - logsThen;
+        Kit.log("[VT] dw21 wool for goods: " + bought + "; the buyer's logs " + had + " -> " + com.jrpetty.mcassistant.entity.Market.stock(level, poor, logs) + ", the seller's " + logsPaid + " more");
+        helper.assertTrue(bought.items() == 8 && bought.coins() == 0 && com.jrpetty.mcassistant.entity.Market.stock(level, poor, wool) - woolThen == 8 && logsPaid > 0,
+            "eight wool for timber: " + bought + ", " + logsPaid + " logs");
+        long[] since = { -1 };
+        MineSiteGameTests.each(helper, () -> {
+            long t = helper.getTick();
+            if (t < 5) return false;
+            com.jrpetty.mcassistant.entity.Market.bedsShortForTests(poor, 12);
+            com.jrpetty.mcassistant.entity.Market.bedsShortForTests(rich, 0);
+            com.jrpetty.mcassistant.entity.Market.hungryForTests(poor, false);
+            com.jrpetty.mcassistant.entity.Market.hungryForTests(rich, false);
+            if (Math.floorMod(level.getDayTime(), 24000L) > 6500L) level.setDayTime(24000L * 8 + 1500);       // (a morning as long as it takes)
+            // (Nothing wild, and none that the ground brought with it after the sweep.)
+            if (t % 10 == 5) for (net.minecraft.world.entity.animal.Animal w : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,
+                new net.minecraft.world.phys.AABB(flock).inflate(260, 60, 130), w -> !w.getTags().contains("mca_herd") || t < 20 && w.distanceToSqr(bare.getCenter()) < 60.0 * 60.0)) w.discard();
+            if (t % 200 == 0) com.jrpetty.mcassistant.entity.Drover.consider(b, level);
+            int there = flockAt(level, flock), here = flockAt(level, bare);
+            if (t > 20 && here >= 2 && since[0] < 0) since[0] = t;
+            if (t % 1000 == 0) Kit.log("[VT] dw21 at " + t + ": " + there + " there, " + here + " here; " + b.debugLine());
+            if (t < 14800 && (since[0] < 0 || t < since[0] + 300)) return false;
+            long sold = com.jrpetty.mcassistant.entity.Villages.news(rich).stream().filter(n -> n.text().contains("sold a sheep to") && n.text().contains(" for ")).count();
+            Kit.log("[VT] dw21 at " + t + " (a pair of its own at " + since[0] + "): " + there + " on the next town's pasture, " + here + " on its own; the next town sold " + sold);
+            helper.assertTrue(since[0] > 0 && here == 2, "a pair walked home, and no more: " + there + " and " + here);
+            helper.assertTrue(sold == 2, "and both paid for, in coin or goods: " + sold);
+            helper.runAfterDelay(1, helper::succeed);
+            return true;
+        });
+    }
+
     private static int flockAt(ServerLevel level, BlockPos at) {
         return level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new net.minecraft.world.phys.AABB(at).inflate(9, 6, 9), s -> s.isAlive() && !s.isBaby()).size();
     }

@@ -530,6 +530,7 @@ PLAYER|com/jrpetty/mcassistant/entity/TownHall.java|com.jrpetty.mcassistant.vill
 PLAYER|com/jrpetty/mcassistant/entity/TownHall.java|com.jrpetty.mcassistant.village.Ledger.addCoins(v.id(), Belonging.PAPERS_FEE);|paid out of a player's coin items
 INFLOW|com/jrpetty/mcassistant/entity/TownImports.java|Ledger.addCoins(s.id(), paid);|coin from outside the town, booked in the census
 INFLOW|com/jrpetty/mcassistant/entity/TownImports.java|Ledger.addCoins(s.id(), coins);|coin from outside the town, booked in the census
+INFLOW|com/jrpetty/mcassistant/entity/TownImports.java|Ledger.addCoins(seller, paid);|coin from outside the town, booked in the census
 TRANSFER|com/jrpetty/mcassistant/entity/TownLod.java|if (coins > 0) Ledger.addCoins(v.id(), coins);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 TRANSFER|com/jrpetty/mcassistant/entity/TownModel.java|f.purse += (int) Math.round(due - tax);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above
 TRANSFER|com/jrpetty/mcassistant/entity/TownModel.java|f.purse += (int) Math.round(w - tax);|out of a counted holder (purse, treasury, till, vault, escrow, fund, trip purse) a line or two above

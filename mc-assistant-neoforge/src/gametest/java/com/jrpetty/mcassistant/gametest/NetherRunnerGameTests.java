@@ -834,6 +834,36 @@ public class NetherRunnerGameTests {
     // ============================================================ nr07: the outpost
 
     /**
+     * nr11: [outpost469] The same, with arms no longer than anybody's: walled in to the last corner, or left at the hour with the team on its way home. They had
+     * the one spot they all stood at, and the far corners a hand's breadth out of reach from it: noon to midnight, and no bed to come home to.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 6000, batch = "nr11_outpost_by_hand")
+    public static void nr11_outpost_by_hand(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1344000, true, StationTask.NETHER, StationTask.NETHER, StationTask.FARM);
+        UUID id = t.village();
+        VillageFolkEntity a = t.folk().get(0), b = t.folk().get(1);
+        runners(a, b);
+        fill(t, kit(2, true));
+        Pocket pk = pocket(helper, t, false);
+        NetherPlan.daysForTests(0.5);
+        NetherOutpost.quickForTests(false);
+        NetherWork.quickForTests(true);
+        UUID ua = a.getUUID(), ub = b.getUUID();
+        NetherRuns.Run r = NetherRuns.sendForTests(level, t.v());
+        helper.assertTrue(r != null && r.planWords().contains("outpost"), "a first run plans the outpost first: " + (r == null ? "none" : r.planWords()));
+        helper.onEachTick(() -> {
+            if (helper.getTick() % 400 == 0) log("nr11", level, r, ua, ub);
+            if (helper.getTick() == 5900) helper.fail("the outpost by hand: " + NetherOutpost.leftForTests(pk.nether(), id) + " left of it, " + r.placed() + " placed");
+            if (!NetherOutpost.built(id)) return;
+            int left = NetherOutpost.leftForTests(pk.nether(), id);
+            Kit.log("nr11 the outpost by hand by " + helper.getTick() + ": " + r.placed() + " placed, " + left + " left");
+            helper.assertTrue(left == 0 && r.placed() >= 100, "the whole room: " + left + " left, " + r.placed() + " placed");
+            helper.succeed();
+        });
+    }
+
+    /**
      * A first run: nothing on the far side but the portal. The runners wall it in before anything else: cobblestone walls
      * round it from the floor to over the portal's top, a roof, the netherrack inside cut away, a wooden door in the front
      * wall, soul lanterns; kept with the town as the outpost, and told.

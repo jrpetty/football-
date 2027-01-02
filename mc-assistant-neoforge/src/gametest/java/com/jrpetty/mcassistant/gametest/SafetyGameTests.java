@@ -793,4 +793,18 @@ public class SafetyGameTests {
             helper.succeed();
         });
     }
+
+    /** sf32 ([open469]): the ground the world came back with, and what lies right round it, is there before the world opens. */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "sf32_ground_before_it_opens")
+    public static void sf32_ground_before_it_opens(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int cx = 409600 >> 4, cz = 50000 >> 4;
+        helper.assertTrue(level.getChunkSource().getChunkNow(cx, cz) == null, "nothing has asked for this ground yet");
+        int there = com.jrpetty.mcassistant.ChunkLoad.openedForTests(level, cx, cz);
+        helper.assertTrue(there >= 9, "the chunk and the eight round it are waited for: " + there);
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            helper.assertTrue(level.getChunkSource().getChunkNow(cx + dx, cz + dz) != null, "there before the world opens: " + (cx + dx) + ", " + (cz + dz));
+        }
+        helper.succeed();
+    }
 }
