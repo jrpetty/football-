@@ -67,7 +67,8 @@ public class SortGoal extends Goal {
 
         collectChests();
         if (chests.size() < 2) {
-            finish("I need at least two chests to sort — stand me near your storage room "
+            // [smith486] That is for a hired hand's player: a townsperson with its stores out of reach says nothing and gets on.
+            finish(assistant.isSettler() ? null : "I need at least two chests to sort — stand me near your storage room "
                 + "(within ~20 blocks) with 2+ chests, then say \"sort the storage\" again.");
             return;
         }
@@ -91,8 +92,8 @@ public class SortGoal extends Goal {
         assistant.getNavigation().stop();
     }
 
-    private void finish(String message) {
-        assistant.say(message);
+    private void finish(@javax.annotation.Nullable String message) {
+        if (message != null) assistant.say(message);
         assistant.pollJob();
         this.job = null;
         assistant.getNavigation().stop();

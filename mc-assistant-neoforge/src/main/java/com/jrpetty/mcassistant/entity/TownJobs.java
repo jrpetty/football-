@@ -300,6 +300,7 @@ public final class TownJobs {
         if (trade == AssistantEntity.StationTask.MINE && !essential(works) && !MINEWAY.equals(works)
             && Villages.stoneForHomes(id) && !(idleHand && f.workedOut())) return "the homes' stone first";
         if (SmelterFuel.kept(level, f)) return "furnaces kept";      // [econ32] the age's iron raw at the smelters
+        if (Crafts.anvilWaits(level, f)) return "the anvil first";   // [smith486]
         // [biz30d] A firm's hand whose firm's shelf is short is at its bench (Enterprise.benchFirst), not the town's works:
         // a bakery's two hands were called out to washing lines, rain barrels and the green on the square eight times in a
         // morning while its loaves ran out and the town's folk went without (the firm paying their wages all the while).

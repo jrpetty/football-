@@ -342,6 +342,12 @@ public class WorksGoal extends Goal {
         }
         long t = level.getDayTime() % 24000L;
         if (t >= 12000L && t < 23500L) return "That's the day's shift done.";
+        // [stone486] The stores up top empty of stone, and a load of it on this back: up with it now, and down again after.
+        if (t < 10000L && MineWorks.below(a) && com.jrpetty.mcassistant.entity.MineDemand.stoneWantedUp(level, a)) {
+            // To the stores with it, a fair walk or not. (The first one sent up stood about the pithead with it: too far to bank at noon, it would keep.)
+            if (a instanceof VillageFolkEntity vf) vf.enqueue(vf.toTheStores());
+            return "No stone left up top. This lot won't wait for evening.";
+        }
         if (tasks >= SHIFT_TASKS || shiftTicks > SHIFT_TICKS) {
             // [econ32c] With the cage and a cache at the landing: a breather there and another stint, not the climb home.
             if (breaks < BREAKS && t < 10000L && a.getHealth() >= a.getMaxHealth() * 0.75F && freeSlots() > 6 && beginBreak(level)) return null;

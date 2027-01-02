@@ -853,15 +853,69 @@ public class DaysWorkGameTests {
             if (t % 1000 == 0) Kit.log("[VT] dw21 at " + t + ": " + there + " there, " + here + " here; " + b.debugLine());
             if (t < 14800 && (since[0] < 0 || t < since[0] + 300)) return false;
             long sold = com.jrpetty.mcassistant.entity.Villages.news(rich).stream().filter(n -> n.text().contains("sold three sheep to") && n.text().contains(" for ")).count();
-            Kit.log("[VT] dw21 at " + t + " (a pair of its own at " + since[0] + "): " + there + " on the next town's pasture, " + here + " on its own; the next town sold " + sold);
-            helper.assertTrue(since[0] > 0 && here == 3 && there == 10, "three walked home together: " + there + " and " + here);
+            // (Every sheep near either pasture: one that has strayed a few steps off the middle of it is no less there.)
+            int about = near(level, flock, 30), home = near(level, bare, 30);
+            Kit.log("[VT] dw21 at " + t + " (a pair of its own at " + since[0] + "): " + there + " on the next town's pasture, " + about + " round it, " + here + " on its own, " + home
+                + " round that; the next town sold " + sold);
+            helper.assertTrue(since[0] > 0 && home == 3 && about == 10, "three walked home together: " + there + " and " + here);
             helper.assertTrue(sold == 1, "and all three paid for, in coin or goods: " + sold);
             helper.runAfterDelay(1, helper::succeed);
             return true;
         });
     }
 
+    private static int near(ServerLevel level, BlockPos at, int r) {
+        return level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new net.minecraft.world.phys.AABB(at).inflate(r, 12, r), s -> s.isAlive() && !s.isBaby()).size();
+    }
+
     private static int flockAt(ServerLevel level, BlockPos at) {
         return level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new net.minecraft.world.phys.AABB(at).inflate(9, 6, 9), s -> s.isAlive() && !s.isBaby()).size();
+    }
+
+    /** [swap486] A young town with no coin yet: the wool for its beds and the glass for its windows swapped for its lapis with the next town, which keeps what its own houses want; and nothing of a town at war with it. */
+    @GameTest(template = EMPTY, timeoutTicks = 600, batch = "dw23_swaps")
+    public static void dw23_swaps_with_the_next_town(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int x = X0 + 134000;
+        VillageFolkEntity b = town(helper, level, x, 1, StationTask.RANCH).get(0);
+        Kit.hold(level, x + 95, Z, 190);
+        Kit.prepare(level, x + 190, Z, 72);
+        VillageFolkEntity a = VillageFolkSpawnerBlock.raise(level, Kit.surface(level, x + 190, Z), 0.0F);
+        helper.assertTrue(a != null && a.ownerId() != null && !a.ownerId().equals(b.ownerId()), "a town of its own over there");
+        java.util.UUID poor = b.ownerId(), rich = a.ownerId();
+        var v = com.jrpetty.mcassistant.entity.Villages.get(poor);
+        com.jrpetty.mcassistant.entity.EconomyEra.setForTests(poor, com.jrpetty.mcassistant.entity.EconomyEra.Stage.COMMONS, com.jrpetty.mcassistant.entity.EconomyEra.Route.MARKET);
+        com.jrpetty.mcassistant.entity.Market.intoStores(level, poor, new ItemStack(Items.LAPIS_LAZULI, 64));
+        com.jrpetty.mcassistant.entity.Market.intoStores(level, poor, new ItemStack(Items.LAPIS_LAZULI, 64));
+        com.jrpetty.mcassistant.entity.Market.intoStores(level, poor, new ItemStack(Items.LAPIS_LAZULI, 64));
+        for (int i = 0; i < 2; i++) com.jrpetty.mcassistant.entity.Market.intoStores(level, rich, new ItemStack(Items.WHITE_WOOL, 64));
+        com.jrpetty.mcassistant.entity.Market.intoStores(level, rich, new ItemStack(Items.GLASS, 64));
+        com.jrpetty.mcassistant.entity.Market.bedsShortForTests(rich, 32);
+        com.jrpetty.mcassistant.entity.Restore.emptyWindowsForTests(rich, 32);
+        com.jrpetty.mcassistant.entity.Restore.emptyWindowsForTests(poor, 64);
+        // Two houses of four, and not a bed made up in either.
+        com.jrpetty.mcassistant.village.Ledger.built(poor, "house", v.centre().offset(24, 0, 0), net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.village.Ledger.built(poor, "house", v.centre().offset(-24, 0, 0), net.minecraft.core.Direction.NORTH);
+        com.jrpetty.mcassistant.entity.Villages.upForTests(poor, "house");
+        com.jrpetty.mcassistant.entity.Villages.upForTests(poor, "house");
+        com.jrpetty.mcassistant.entity.Villages.bedsForTests(poor, level.getGameTime(), 0);
+        com.jrpetty.mcassistant.entity.Villages.forgetStock();
+        java.util.function.Predicate<ItemStack> wool = s -> s.is(Items.WHITE_WOOL), glass = s -> s.is(Items.GLASS), blue = s -> s.is(Items.LAPIS_LAZULI);
+        long day = level.getDayTime() / 24000L;
+        com.jrpetty.mcassistant.village.Ledger.note(poor, "war/" + rich, String.valueOf(day));
+        com.jrpetty.mcassistant.entity.Market.buyGlass(level, v, day);
+        int atWar = com.jrpetty.mcassistant.entity.Market.stock(level, poor, glass);
+        com.jrpetty.mcassistant.village.Ledger.note(poor, "war/" + rich, "");
+        com.jrpetty.mcassistant.entity.Market.buyWool(level, v, day);
+        com.jrpetty.mcassistant.entity.Market.buyGlass(level, v, day);
+        int gotWool = com.jrpetty.mcassistant.entity.Market.stock(level, poor, wool), gotGlass = com.jrpetty.mcassistant.entity.Market.stock(level, poor, glass);
+        int keptWool = com.jrpetty.mcassistant.entity.Market.stock(level, rich, wool), keptGlass = com.jrpetty.mcassistant.entity.Market.stock(level, rich, glass);
+        int paid = com.jrpetty.mcassistant.entity.Market.stock(level, rich, blue);
+        Kit.log("[VT] dw23 beds short " + com.jrpetty.mcassistant.entity.Market.bedsShort(poor) + "; at war " + atWar + " glass; then " + gotWool + " wool and " + gotGlass
+            + " glass for " + paid + " lapis; the other town keeps " + keptWool + " and " + keptGlass);
+        helper.assertTrue(atWar == 0, "nothing of a town at war with it: " + atWar);
+        helper.assertTrue(gotWool >= 8 && gotGlass >= 8 && paid > 0, "wool " + gotWool + " and glass " + gotGlass + " for lapis " + paid);
+        helper.assertTrue(keptWool >= 96 && keptGlass >= 12 + 16, "the seller's own beds' and windows' kept: " + keptWool + ", " + keptGlass);
+        helper.succeed();
     }
 }

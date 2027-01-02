@@ -434,8 +434,19 @@ public final class Barter {
             if (g.need() == Villages.Task.FOOD) n = Math.min(n, foodStock - foodKeep);
             if (n >= 16) out.add(new Object[]{ g, n });
         }
+        // [swap486] And what a mining town has most of: its lapis, its copper, its redstone. (A young town with two hundred lapis and seventy copper
+        // laid by had nothing it could offer for a strand of wool: only timber, cobble and food counted, and it was short of all three.)
+        for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[]{ Items.LAPIS_LAZULI, Items.COPPER_INGOT, Items.REDSTONE }) {
+            Market.Good g = Market.goodFor(new ItemStack(it));
+            if (g == null || g.value() <= 0) continue;
+            int n = Math.min(256, Market.stock(level, id, g.what()) - MINERALS_KEPT);
+            if (n >= 16) out.add(new Object[]{ g, n });
+        }
         return out;
     }
+
+    /** [swap486] What a town keeps of each of its minerals when it swaps with another. */
+    private static final int MINERALS_KEPT = 48;
 
     /**
      * A town pays another in goods (TownImports, a town or its customer with no coin): off its glut, worth {@code worth}

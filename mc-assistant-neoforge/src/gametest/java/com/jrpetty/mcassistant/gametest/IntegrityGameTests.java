@@ -956,4 +956,40 @@ public class IntegrityGameTests {
             helper.succeed();
         });
     }
+
+    /** [leaf486] An oak grown into a house's windows, and not a pane of glass in the stores: the menders clear the leaves out all the same, and glaze the windows once there is glass. */
+    @GameTest(template = "empty", timeoutTicks = 400, batch = "ti13_leaves_out_of_the_windows")
+    public static void ti13_leaves_out_of_the_windows(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Town t = town(helper, 1657000);
+        BlockPos at = Kit.surface(level, t.shop().anchor().getX() - 30, Z - 26);
+        com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house", at, net.minecraft.core.Direction.NORTH, 13,
+            com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+        Ledger.built(t.id(), "house", at, net.minecraft.core.Direction.NORTH);
+        java.util.List<BlockPos> windows = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house", at, net.minecraft.core.Direction.NORTH, 13)) {
+            if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.WINDOW) continue;
+            level.setBlock(p.pos(), net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState(), 2 | 16);
+            windows.add(p.pos());
+        }
+        helper.assertTrue(windows.size() >= 2, "a house with windows: " + windows.size());
+        TownBlocks.invalidate(t.id());
+        Restore.standDownForTests(false);
+        Restore.surveyAll(level, t.v());
+        for (int visit = 0; visit < 6; visit++) Restore.work(level, t.v(), 12, 1);
+        int leafy = 0, glazed = 0;
+        for (BlockPos p : windows) if (level.getBlockState(p).is(net.minecraft.tags.BlockTags.LEAVES)) leafy++;
+        give(level, t, net.minecraft.world.item.Items.GLASS_PANE, 64);
+        give(level, t, net.minecraft.world.item.Items.GLASS, 64);
+        Restore.resetForTests();                                    // (the menders' wait after finding none, over)
+        Restore.standDownForTests(false);
+        Restore.surveyAll(level, t.v());
+        for (int visit = 0; visit < 6; visit++) Restore.work(level, t.v(), 12, 1);
+        for (BlockPos p : windows) if (!level.getBlockState(p).isAir() && !level.getBlockState(p).is(net.minecraft.tags.BlockTags.LEAVES)) glazed++;
+        Restore.standDownForTests(true);
+        Kit.log("ti13 " + windows.size() + " windows with an oak grown through them: " + leafy + " still leafy with no glass in the stores, " + glazed + " glazed once there was some");
+        helper.assertTrue(leafy == 0, "the leaves out of every window: " + leafy);
+        helper.assertTrue(glazed == windows.size(), "and every one glazed: " + glazed + " of " + windows.size());
+        helper.succeed();
+    }
 }

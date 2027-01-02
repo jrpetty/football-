@@ -65,7 +65,25 @@ public final class Grow {
     /** [beds431] When each town last had a bed made up. */
     private static final Map<UUID, Long> BEDDED = new ConcurrentHashMap<>();
 
+    /** [bare486] The bare bedsteads of each town's homes, as last counted (the market's morning counts them). */
+    private static final Map<UUID, Integer> BARE = new ConcurrentHashMap<>();
+
+    /**
+     * [bare486] The bedsteads of the town's houses, barracks and manors that stand bare and could be made up now, counted in the houses
+     * themselves. The town reckoned its beds on paper at four a house, and a house with its second storey has six: a town of twelve raised
+     * houses took itself for fully bedded with twenty-six bedsteads bare and fifteen folk with nowhere to sleep, and never sent for wool.
+     */
+    static int countBare(ServerLevel level, Villages.Village v) {
+        int n = places(level, v, new java.util.TreeMap<>())[2];
+        BARE.put(v.id(), n);
+        return n;
+    }
+
+    /** [bare486] As last counted, less those made up since. */
+    static int bareBeds(UUID village) { return BARE.getOrDefault(village, 0); }
+
     public static void resetForTests() {
+        BARE.clear();
         PART.clear();
         LAST.clear();
         BEDDED.clear();
@@ -247,6 +265,7 @@ public final class Grow {
                 final BlockState laid = bed;
                 BuildGoal.stampOnly(level, plan, b.anchor(), b.facing(), 13, x -> laid, x -> x.pos().equals(foot));
                 BEDDED.put(id, level.getGameTime());
+                BARE.computeIfPresent(id, (k, n) -> Math.max(0, n - 1));              // [bare486]
                 Homes.bedMadeUp(id, b.anchor());                                      // [let465]
                 return true;
             }
@@ -261,9 +280,17 @@ public final class Grow {
      */
     public static String bedPlaces(ServerLevel level, Villages.Village v) {
         UUID id = v.id();
+        Map<String, Integer> by = new java.util.TreeMap<>();
+        int[] n = places(level, v, by);
+        return n[0] + " made up (" + n[1] + " slept in), " + n[2] + " bare, " + n[3] + " bare in folk's own houses, " + n[4] + " with something in the way "
+            + by + ", " + n[5] + " with no floor, " + n[6] + " out of sight; in its terraces and flats, " + (TerraceRows.bedsPlanned(id) + Flats.bedsPlanned(id));
+    }
+
+    /** The bed places of its houses, barracks and manors: made up, slept in, bare, bare in folk's own, with something in the way (what, in `by`), with no floor, out of sight. */
+    private static int[] places(ServerLevel level, Villages.Village v, Map<String, Integer> by) {
+        UUID id = v.id();
         Set<BlockPos> claimed = Villages.bedsClaimed(id);
         int made = 0, slept = 0, ready = 0, own = 0, away = 0, floor = 0, blocked = 0;
-        Map<String, Integer> by = new java.util.TreeMap<>();
         for (Ledger.Building b : Ledger.buildings(id)) {
             String plan = switch (b.structure()) {
                 case "house" -> Ledger.grown(id, b.anchor()) ? "house2" : "house";
@@ -290,8 +317,7 @@ public final class Grow {
                 else ready++;
             }
         }
-        return made + " made up (" + slept + " slept in), " + ready + " bare, " + own + " bare in folk's own houses, " + blocked + " with something in the way "
-            + by + ", " + floor + " with no floor, " + away + " out of sight; in its terraces and flats, " + (TerraceRows.bedsPlanned(id) + Flats.bedsPlanned(id));
+        return new int[]{ made, slept, ready, own, blocked, floor, away };
     }
 
     /** A bed out of the stores, or one made of their wool and planks (a log is four planks). */

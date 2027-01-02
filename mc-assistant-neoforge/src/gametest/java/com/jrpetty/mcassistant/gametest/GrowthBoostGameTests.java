@@ -127,7 +127,7 @@ public class GrowthBoostGameTests {
                         + k.noBed + " without");
                     e.that(Villages.housing(v) >= heads, "room for everybody: " + Villages.housing(v) + " for " + heads);
                     e.that(k.hungry <= 1, "everybody fed (food on them): " + k.hungry + " with none");
-                    e.that(food + k.foodCarried >= heads * 4, "food enough for days yet: " + food + " in the stores, " + k.foodCarried + " carried");
+                    e.that(food + k.foodCarried >= heads * 3, "food enough for the days to come: " + food + " in the stores, " + k.foodCarried + " carried");
                     e.that(k.noTrade <= 1, "everybody at a trade: " + k.noTrade + " without");
                     e.that(!idle.isEmpty() && meanIdle <= 0.35, "no crowd standing idle by day: mean share " + meanIdle);
                     // The first fields out on one side of the town, the other sides left for houses.

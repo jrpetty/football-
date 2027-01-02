@@ -392,6 +392,36 @@ public final class MineDemand {
         return out;
     }
 
+    /** [stone486] Less rough stone in the stores than this and a town past the Wood Age is out of it; what is a load worth the walk; and how often one is sent for. */
+    // (Over the stack the wall and the menders leave in the stores: at less, the stores stood at sixty-three all afternoon, no use to anybody.)
+    private static final int STONE_OUT = 96, STONE_LOAD = 64, STONE_EVERY = 600;
+    private static final Map<UUID, long[]> STONE = new ConcurrentHashMap<>();   // {looked at, out of it, the last one up}
+    /** What its builders and its street hands lay: not the granite, diorite and andesite, of which the same town had two hundred and no use for it. */
+    private static final java.util.function.Predicate<net.minecraft.world.item.ItemStack> BUILDING_STONE = s -> Masonry.plain(s.getItem());
+
+    /**
+     * [stone486] Is the town out of stone while this miner has a load of it on its back? Then it brings that up now and goes down again after,
+     * one of them at a time: Hartsands, sixty-five folk, had not a stone in its stores by the middle of the morning, its builders and its street
+     * hands waiting, and eleven miners below with nine hundred between them that would come up at dusk. True to one miner in half a minute.
+     */
+    public static boolean stoneWantedUp(ServerLevel level, AssistantEntity a) {
+        UUID id = a.ownerId();
+        if (id == null || !a.isSettler() || Villages.ageOf(id) == Villages.Age.WOOD) return false;
+        long now = level.getGameTime();
+        long[] k = STONE.get(id);
+        if (k == null || now - k[0] >= 200 || now < k[0]) {
+            int got = Market.stock(level, id, BUILDING_STONE);
+            k = new long[]{ now, got < STONE_OUT ? 1 : 0, k == null || now < k[0] ? now - STONE_EVERY : k[2] };
+            STONE.put(id, k);
+        }
+        if (k[1] == 0 || now - k[2] < STONE_EVERY || a.countCarried(BUILDING_STONE) < STONE_LOAD) return false;
+        k[2] = now;
+        return true;
+    }
+
+    /** Tests: the town's stores looked at afresh, and nobody sent up yet. */
+    public static void forgetStoneForTests(UUID village) { STONE.remove(village); }
+
     private static String cap(String s) {
         return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }

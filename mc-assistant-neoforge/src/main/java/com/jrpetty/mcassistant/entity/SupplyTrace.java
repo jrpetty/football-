@@ -37,8 +37,8 @@ public final class SupplyTrace {
         long ms = System.currentTimeMillis();
         if (ms - logged < 120_000L) return;
         logged = ms;
-        for (long day = Accounts.dayNow() - 1; day <= Accounts.dayNow(); day++) {
-            for (String line : dayLines(village, day, WARES)) com.mojang.logging.LogUtils.getLogger().info("[MCA-SUPPLY] day {}: {}", day, line);
+        for (Villages.Village v : Villages.every()) for (long day = Accounts.dayNow() - 1; day <= Accounts.dayNow(); day++) {
+            for (String line : dayLines(v.id(), day, WARES)) com.mojang.logging.LogUtils.getLogger().info("[MCA-SUPPLY] {} day {}: {}", Villages.name(v.id()), day, line);
         }
     }
 
@@ -46,7 +46,7 @@ public final class SupplyTrace {
     private static final Map<String, Map<String, Long>> BOOK = new ConcurrentHashMap<>();
 
     public static void traceForTests(boolean b) {
-        on = b;
+        on = b || !WARES.isEmpty();
         if (!b) BOOK.clear();
     }
 

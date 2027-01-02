@@ -931,6 +931,9 @@ public final class Restore {
     /** [glass456] The windows with nothing in them, at the last look over the town's buildings: what the town's glass is made for (Masonry.keep). */
     private static final Map<UUID, Integer> EMPTY_WINDOWS = new ConcurrentHashMap<>();
 
+    /** [swap486] Tests: so many windows standing empty. */
+    public static void emptyWindowsForTests(UUID village, int n) { EMPTY_WINDOWS.put(village, n); }
+
     public static int emptyWindows(UUID village) {
         return EMPTY_WINDOWS.getOrDefault(village, 0);
     }
@@ -1183,7 +1186,7 @@ public final class Restore {
             long gt = level.getGameTime();
             Map<String, Long> none = NONE.computeIfAbsent(v.id(), k -> new HashMap<>());
             Long until = none.get(kind);
-            if (until != null && gt < until && until - gt <= NONE_FOR) return 0;
+            if (until != null && gt < until && until - gt <= NONE_FOR) return grownOver(level, v, j, at, now, works, why);
             put = owed(j, want) ? TownBudget.earning(() -> fromStores(level, v, want, look, j.building.facing(), at))
                 : fromStores(level, v, want, look, j.building.facing(), at);
             if (put == null && j.reason == Reason.REPAIR && want.part() == BuildGoal.Part.BLOCK && !owed(j, want)) {
@@ -1198,7 +1201,7 @@ public final class Restore {
             }
             if (put == null) {
                 none.put(kind, gt + NONE_FOR);
-                return 0;
+                return grownOver(level, v, j, at, now, works, why);
             }
             none.remove(kind);
         }
@@ -1231,6 +1234,19 @@ public final class Restore {
             giveBack(level, v, put);
             return 0;
         }
+        TownBlocks.traced(v, at, why);
+        return 1;
+    }
+
+    /**
+     * [leaf486] A tree grown into it, and nothing in the stores to go in its place today: the leaves out of it all the same. (They hung in a market's
+     * stalls and in four windows of a house for as long as the town was short of wool and of glass.)
+     */
+    private static int grownOver(ServerLevel level, Villages.Village v, Job j, BlockPos at, BlockState now, String works, TownBlocks.Why why) {
+        if (!(now.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) || PlayerBlocks.placed(level, at)) return 0;
+        if (!TownJobs.atWork(level, v, works, at, "clearing leaves out of " + Villages.spoken(j.building.structure()).replaceFirst("^(the|a) ", "the "))) return -1;
+        for (ItemStack drop : Block.getDrops(now, level, at, null)) Crafts.store(level, v, drop);
+        level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
         TownBlocks.traced(v, at, why);
         return 1;
     }

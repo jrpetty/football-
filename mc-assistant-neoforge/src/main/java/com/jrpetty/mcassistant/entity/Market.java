@@ -752,6 +752,7 @@ public final class Market {
             takings(level, v, sold);                         // what the village made yesterday is its revenue
         }),
         new Part("buyWool", (level, v, day) -> { try (Accounts.Scope market = market()) { buyWool(level, v, day); } }),   // the beds, out of half of it at most
+        new Part("buyGlass", (level, v, day) -> { try (Accounts.Scope market = market()) { buyGlass(level, v, day); } }),   // [swap486] and the glass for the windows
         new Part("the rows' imports", (level, v, day) -> {   // [house34c] the rows' brick and slate
             if (EconomyEra.coin(v.id())) try (Accounts.Scope works = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.WORK)) { TerraceRows.buyForFinishing(level, v, day); }
         }),
@@ -1388,6 +1389,7 @@ public final class Market {
     public static void resetForTests() {
         UPKEEP.clear();
         BEDS_SHORT.clear();
+        HOMES_SHORT.clear();
         HUNGRY.clear();
         SAVING.clear();
         SHARE.clear();
@@ -1443,9 +1445,13 @@ public final class Market {
 
     /** Beds the village's houses want and nobody has made up yet, as of this morning. */
     private static final java.util.Map<UUID, Integer> BEDS_SHORT = new java.util.concurrent.ConcurrentHashMap<>();
+    /** [bare486] The same by the paper count alone: homes without beds, leaving out the upper bedsteads that only wait for wool. What the wall's masons wait for. */
+    private static final Map<UUID, Integer> HOMES_SHORT = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static int homesShort(UUID village) { return HOMES_SHORT.getOrDefault(village, 0); }
 
     /** [flock465] Tests: so many beds short. */
-    public static void bedsShortForTests(UUID village, int n) { BEDS_SHORT.put(village, n); }
+    public static void bedsShortForTests(UUID village, int n) { BEDS_SHORT.put(village, n); HOMES_SHORT.put(village, n); }
 
     /** How many beds the village's houses are waiting on (this morning's count). */
     public static int bedsShort(UUID village) {
@@ -1466,8 +1472,15 @@ public final class Market {
         // [let465] Counted whether or not the town has coin yet: with none it came back before the count, and a young town never knew it was short of
         // a bed, so its wool was not kept for them and the passing traders, who bring wool for the beds that wait, were told of none waiting.
         int missing = Math.max(Homes.bedsToLet(id), Villages.bedsPlanned(id) - Villages.bedsMadeUp(level, id));
+        HOMES_SHORT.put(id, missing);
+        // [bare486] And the bare bedsteads there really are, for as many as have nowhere to sleep and a few more to come.
+        int unbedded = 0;
+        for (AssistantEntity a : Villages.folkOf(id)) if (!a.isBaby() && a.bedPos() == null) unbedded++;
+        missing = Math.max(missing, Math.min(Grow.countBare(level, v), unbedded + 4));
         BEDS_SHORT.put(id, missing);
-        if (!EconomyEra.coin(id)) return 0;                                   // [eras] no coin: wool comes by barter (Barter.traders)
+        // [swap486] No coin: by barter, of the passing traders on market day (Barter.traders), and of the next town any morning, in goods. (Only the
+        // traders: two young towns had thirty houses' beds to make up and not a strand, a hundred and seventy wool lying in the next town's stores.)
+        boolean coin = EconomyEra.coin(id);
         long now = level.getGameTime();
         // [colours471] A bed is three of one colour: two of this and one of that is no bed.
         int wool = 0;
@@ -1484,9 +1497,9 @@ public final class Market {
         // Half of what the treasury has free at most: the beds came before the wages and took all
         // of it, and nobody was paid for a fortnight.
         int can = Math.max(0, (Ledger.coins(id) - other) / 2) / Math.max(1, price);
-        if (can < lots) saveFor(id, "wool", price, now);  // a lot put by for tomorrow
+        if (coin && can < lots) saveFor(id, "wool", price, now);  // a lot put by for tomorrow
         // [goods469] Not the coin for one lot: in goods off its glut, if it has them (TownImports).
-        boolean goods = Ledger.coins(id) < price && Barter.glutWorth(level, v) >= price;
+        boolean goods = (!coin || Ledger.coins(id) < price) && Barter.glutWorth(level, v) >= price;
         if (!goods) lots = Math.min(lots, can);
         if (lots <= 0) return 0;
         // [organic] Bought of a town that has the wool in its stores (TownImports), never minted: nobody has it, nobody sells.
@@ -1498,6 +1511,39 @@ public final class Market {
         Villages.tell(id, day, "bought " + b.items() + " wool from " + b.from() + " for " + (paid > 0 ? paid + " coin" : "goods out of the stores") + ", for the beds");
         com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: bought {} wool from {} for {}, for {} beds", Villages.name(id), b.items(), b.from(),
             paid > 0 ? paid + " coin" : "goods", missing);
+        return paid;
+    }
+
+    /** [swap486] The blocks of glass the town's empty windows come to: six make sixteen panes. */
+    static int glassForWindows(UUID village) {
+        return (Restore.emptyWindows(village) * 6 + 15) / 16;
+    }
+
+    /**
+     * [swap486] Every morning, after the beds: a town with a dozen windows and more standing empty and not the glass for them buys glass of another
+     * town, or swaps goods for it (TownImports), up to five lots, out of a quarter of what its treasury has free. (A hill town eight days old had
+     * two hundred empty windows, no beach anybody could walk to, and the town it came from had glass it had no use for.) Returns the coin spent.
+     */
+    public static int buyGlass(ServerLevel level, Villages.Village v, long day) {
+        UUID id = v.id();
+        if (Restore.emptyWindows(id) < 12) return 0;
+        int short_ = glassForWindows(id) - stock(level, id, s -> s.is(Items.GLASS)) - stock(level, id, s -> s.is(Items.GLASS_PANE)) * 6 / 16;
+        Good g = goodFor(new ItemStack(Items.GLASS));
+        if (short_ <= 0 || g == null) return 0;
+        int lots = Math.min(5, (short_ + g.bundle() - 1) / g.bundle());
+        int price = Math.max(1, sellPrice(level, id, g, marketDay(id, day)));
+        boolean coin = EconomyEra.coin(id);
+        boolean goods = (!coin || Ledger.coins(id) < price) && Barter.glutWorth(level, v) >= price;
+        if (!goods) lots = coin ? Math.min(lots, Math.max(0, (Ledger.coins(id) - saved(id, level.getGameTime())) / 4) / price) : 0;
+        if (lots <= 0) return 0;
+        TownImports.Bought b = TownImports.buy(level, v, Items.GLASS, g.bundle(), price, lots, true);
+        if (b.lots() <= 0) return 0;
+        int paid = b.coins();
+        Businesses.storesIn(id, new ItemStack(Items.GLASS), (long) b.items(), (paid > 0 ? paid : b.lots() * price) * 100L);
+        Villages.tell(id, day, (paid > 0 ? "bought " : "swapped goods for ") + b.items() + " glass from " + b.from() + (paid > 0 ? " for " + paid + " coin" : "")
+            + ", for the windows");
+        com.mojang.logging.LogUtils.getLogger().info("[MCA-WORKS] {}: bought {} glass from {} for {}, for {} windows", Villages.name(id), b.items(), b.from(),
+            paid > 0 ? paid + " coin" : "goods", Restore.emptyWindows(id));
         return paid;
     }
 

@@ -175,33 +175,41 @@ public final class ShoreDigs {
 
     /** May this block of it be dug: out past the town's own ground, nobody's building or placing, and no hole left where it was. */
     private static boolean mayDig(ServerLevel level, Villages.Village v, BlockPos p, int stand) {
+        return cant(level, v, p, stand) == null;
+    }
+
+    /** [why486] Why this block may not be dug (null: it may), for the log: a town that could walk to five hundred columns of sand had "none to be got at". */
+    @Nullable
+    private static String cant(ServerLevel level, Villages.Village v, BlockPos p, int stand) {
         UUID id = v.id();
-        if (p.getY() < stand - DEEP - 1 || p.getY() > stand || !level.getBlockState(p.below()).isSolid()) return false;
+        if (p.getY() < stand - DEEP - 1 || p.getY() > stand) return "too high or too deep to reach";
+        if (!level.getBlockState(p.below()).isSolid()) return "nothing under it";
         BlockState over = level.getBlockState(p.above());
         if (EARTHY.is(level.getBlockState(p))) {
             // [earth477] Open to the sky (or under no more than grass), over more earth, so no rock is laid bare; off the top of the ground only,
             // dry, out of no hollow, and by no water, road, tilled field or anything built.
             if (!over.isAir() && !(over.canBeReplaced() && over.getFluidState().isEmpty()) || p.getY() < stand - 1
-                || !EARTHY.is(level.getBlockState(p.below())) || p.getY() < level.getChunkSource().getGenerator().getSeaLevel() || sunk(level, p)) return false;
+                || !EARTHY.is(level.getBlockState(p.below())) || p.getY() < level.getChunkSource().getGenerator().getSeaLevel() || sunk(level, p)) return "no spare earth";
             for (BlockPos q : BlockPos.betweenClosed(p.offset(-2, -1, -2), p.offset(2, 1, 2))) {
                 BlockState s = level.getBlockState(q);
                 if (!s.getFluidState().isEmpty() || s.is(Blocks.DIRT_PATH) || s.is(Blocks.FARMLAND) || s.hasBlockEntity()
-                    || !s.isAir() && !s.canBeReplaced() && !Terraform.natural(s)) return false;
+                    || !s.isAir() && !s.canBeReplaced() && !Terraform.natural(s)) return "by something";
             }
         } else if (over.is(Blocks.WATER)) {
             // A bed with water over it and nothing open beside it: the water only fills the hole.
-            for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(p.relative(d)).isAir()) return false;
+            for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(p.relative(d)).isAir()) return "water would run off";
         } else {
             // Dry sand only, open to the sky, and only what is as high as the ground the hand stands on: one layer off the beach, all over.
             // [sand457] (It went by the columns beside, the wrong way about: a cell next to one dug was left and the hole itself dug deeper, and a
             // beach was done with after a dozen narrow pits.)
-            if (!over.isAir() || level.getBlockState(p).is(Blocks.CLAY) || p.getY() < stand - 1) return false;
+            if (!over.isAir() || level.getBlockState(p).is(Blocks.CLAY) || p.getY() < stand - 1) return "covered, or below the stand";
             // [sand458] Nor below the line of the water, nor out of a hollow: the next load was dug standing in the last one's place, a layer
             // lower each time, and one spot on the beach went down four deep while the sand beside it lay untouched.
-            if (p.getY() < level.getChunkSource().getGenerator().getSeaLevel() || hollow(level, p)) return false;
+            if (p.getY() < level.getChunkSource().getGenerator().getSeaLevel()) return "below the water line";
+            if (hollow(level, p)) return "in a hollow";
         }
-        return !PlayerBlocks.placed(level, p) && !Land.inABuilding(id, p) && !TownDigs.inTownGround(level, id, v.centre(), p, 0)
-            && !VanillaVillages.theirs(level, p) && !Borders.theirs(id, level, p);
+        return PlayerBlocks.placed(level, p) ? "a player's" : Land.inABuilding(id, p) ? "under a building" : TownDigs.inTownGround(level, id, v.centre(), p, 0) ? "the town's ground"
+            : VanillaVillages.theirs(level, p) ? "a villagers' village's" : Borders.theirs(id, level, p) ? "another town's" : null;
     }
 
     private static final Kind EARTHY = Kind.EARTH;
@@ -253,6 +261,7 @@ public final class ShoreDigs {
         int from = TownDigs.PLAN_REACH + TownDigs.MARGIN + 1, to = Math.max(Villages.townReach(v.id()), from) + PAST;
         int seen = 0, far = 0;                                                  // [sand457] for the log: what there is of it, and what nobody can walk to
         double near = Double.MAX_VALUE;
+        Map<String, Integer> why = new java.util.TreeMap<>();                   // [why486]
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int cx = c.getX() - to >> 4; cx <= c.getX() + to >> 4; cx++) {
             for (int cz = c.getZ() - to >> 4; cz <= c.getZ() + to >> 4; cz++) {
@@ -271,14 +280,15 @@ public final class ShoreDigs {
                     if (d >= near) continue;
                     if (!walk.reaches(m, ARM - 1)) { far++; continue; }
                     BlockPos stand = walk.nearest(m, 0, ARM - 1);
-                    if (stand == null || !mayDig(level, v, m.immutable(), stand.getY())) continue;
+                    String not = stand == null ? "nowhere to stand" : cant(level, v, m.immutable(), stand.getY());
+                    if (not != null) { why.merge(not, 1, Integer::sum); continue; }
                     near = d;
                     best = stand;
                 }
             }
         }
-        if (best == null) com.mojang.logging.LogUtils.getLogger().info("[MCA-SHORE] {}: {} columns of {} looked at from {} to {} out, {} past any walk",
-            Villages.name(v.id()), seen, k.name().toLowerCase(java.util.Locale.ROOT), from, to, far);
+        if (best == null) com.mojang.logging.LogUtils.getLogger().info("[MCA-SHORE] {}: {} columns of {} looked at from {} to {} out, {} past any walk{}",
+            Villages.name(v.id()), seen, k.name().toLowerCase(java.util.Locale.ROOT), from, to, far, why.isEmpty() ? "" : ", the others " + why);
         return best;
     }
 

@@ -33,6 +33,14 @@ public final class TownImports {
         return new ItemStack(item).getMaxStackSize() == 1 ? 1 : Math.max(16, 2 * lot);
     }
 
+    /** [swap486] What the seller's own houses wait for of it: the wool for its beds, the glass for its windows. Nobody sells the bed from under itself. */
+    static int ownNeed(UUID seller, Item item) {
+        if (new ItemStack(item).is(net.minecraft.tags.ItemTags.WOOL)) return 3 * Math.max(0, Market.bedsShort(seller));
+        if (item == net.minecraft.world.item.Items.GLASS) return Market.glassForWindows(seller);
+        if (item == net.minecraft.world.item.Items.GLASS_PANE) return Restore.emptyWindows(seller);
+        return 0;
+    }
+
     /**
      * [colours471] As buy, of whatever kind of it the other towns have to spare: wool of any colour, planks and logs of any tree. The kind there is
      * most of first. (A town with sixty beds to make asked its neighbour for white wool, and the neighbour's forty sheep were grey.)
@@ -85,7 +93,8 @@ public final class TownImports {
             if (lots >= maxLots) break;
             ServerLevel sl = level.getServer().getLevel(s.dim());
             if (sl == null) continue;
-            int spare = Market.stock(sl, s.id(), what) - reserve(item, lot);
+            if (Wars.atWar(buyer.id(), s.id())) continue;                                       // [swap486] nothing sold to the enemy
+            int spare = Market.stock(sl, s.id(), what) - reserve(item, lot) - ownNeed(s.id(), item);
             int k = Math.min(maxLots - lots, spare / lot);
             // [eras] Either town without coin: the buyer pays in goods off its glut, at what each is worth (Barter).
             // [goods469] And a town with coin of its own and none of it left, the same: a town of three hundred that owed for months and had a barn full of
@@ -184,7 +193,7 @@ public final class TownImports {
         for (Villages.Village s : Villages.every()) {
             if (s.id().equals(buyer.id())) continue;
             ServerLevel sl = level.getServer().getLevel(s.dim());
-            if (sl != null) n += Math.max(0, Market.stock(sl, s.id(), what) - reserve(item, lot));
+            if (sl != null && !Wars.atWar(buyer.id(), s.id())) n += Math.max(0, Market.stock(sl, s.id(), what) - reserve(item, lot) - ownNeed(s.id(), item));
         }
         return n;
     }

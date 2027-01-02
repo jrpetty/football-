@@ -2338,8 +2338,11 @@ public class IdleFolkGameTests {
         helper.succeed();
     }
 
-    /** [lamps484] The smith's turn for the lamps, with picks and armour still to make: one in four, while the houses want them and the iron runs to it. */
-    @GameTest(template = EMPTY, timeoutTicks = 2400, batch = "if71_lamps")
+    /**
+     * [lamps484][smith486] The smith's turn for the lamps: with the watch wanting nothing, turn about with its own work, and only while the houses want
+     * them; four at a time; and it is left at its anvil by the town's works while they wait.
+     */
+    @GameTest(template = EMPTY, timeoutTicks = 400, batch = "if71_lamps")
     public static void if71_a_turn_for_the_lamps(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Kit.reset(level);
@@ -2347,24 +2350,28 @@ public class IdleFolkGameTests {
         UUID id = town(helper, level, 6488000, 4);
         Villages.Village v = Villages.get(id);
         Villages.ageForTests(id, Villages.Age.IRON);
+        com.jrpetty.mcassistant.entity.Crafts.resetForTests();
         VillageFolkEntity f = (VillageFolkEntity) Villages.folkOf(id).get(0);
-        long now = level.getGameTime(), turn = now / 400;
-        long wait = (3 - turn % 4 + 4) % 4;
-        int delay = wait == 0 ? 1 : (int) ((turn + wait) * 400 - now + 1);
-        helper.runAfterDelay(delay, () -> {
-            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64));
-            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK, 16));
-            com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH, 8));
-            Villages.forgetStock();
-            com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 0);
-            String none = com.jrpetty.mcassistant.entity.Crafts.smithForTests(level, v, f);
-            com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 20);
-            String some = com.jrpetty.mcassistant.entity.Crafts.smithForTests(level, v, f);
-            Kit.log("[VT] if71 on the fourth turn: no lamps wanted, " + none + "; twenty wanted, " + some);
-            helper.assertTrue(none == null || !none.contains("lantern"), "the forging first with no lamps wanted: " + none);
-            helper.assertTrue(some != null && some.startsWith("4 lanterns"), "four lanterns in their turn: " + some);
-            helper.succeed();
-        });
+        f.setStation(v.centre(), com.jrpetty.mcassistant.entity.AssistantEntity.StationTask.SMITH);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 64));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STICK, 16));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH, 64));
+        Villages.forgetStock();
+        java.util.function.IntSupplier lamps = () -> com.jrpetty.mcassistant.entity.Market.stock(level, id, s -> s.is(net.minecraft.world.item.Items.LANTERN));
+        com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 0);
+        boolean free = !com.jrpetty.mcassistant.entity.Crafts.anvilWaitsForTests(level, f);
+        com.jrpetty.mcassistant.entity.Crafts.now(f, level, v);
+        int none = lamps.getAsInt();
+        com.jrpetty.mcassistant.entity.Restore.darkForTests(id, 20);
+        boolean waits = com.jrpetty.mcassistant.entity.Crafts.anvilWaitsForTests(level, f);
+        String kept = com.jrpetty.mcassistant.entity.TownJobs.keptForTests(level, id, f, "wall");
+        java.util.List<Integer> by = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) { com.jrpetty.mcassistant.entity.Crafts.now(f, level, v); by.add(lamps.getAsInt()); }
+        Kit.log("[VT] if71 lanterns with none wanted " + none + "; twenty wanted, after each of four turns " + by + "; kept from the wall: " + kept + "; waits " + free + "/" + waits);
+        helper.assertTrue(none == 0 && free, "no lamps wanted, none made, and nothing keeps the smith: " + none);
+        helper.assertTrue(by.get(0) == 4 && by.get(1) < 8 && by.get(2) >= 8, "four lanterns in every other turn: " + by);
+        helper.assertTrue(waits && kept.equals("the anvil first"), "the smith left at the anvil while they wait: " + kept);
+        helper.succeed();
     }
 
     /** [footing484] A bell tower set two blocks down at the side of a level square: the levelling crew leaves its footings to it. */
@@ -2593,5 +2600,117 @@ public class IdleFolkGameTests {
             helper.assertTrue(now != first[0], "a hand with no way to its work is let go");
             helper.succeed();
         });
+    }
+
+    /** [guest486] Somebody of no town lies down at the inn, on a bed somebody else is in: an ordinary no, not a fault every tick of the night. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "if74_guest")
+    public static void if74_a_guest_of_no_town(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        UUID id = town(helper, level, 6548000, 4);
+        Kit.log("[VT] if74 no town is called '" + Villages.name(null) + "', this one '" + Villages.name(id) + "'");
+        helper.assertTrue(Villages.name(null).equals("no town"), "a word for no town at all: " + Villages.name(null));
+        helper.assertTrue(!Villages.name(id).isBlank() && !Villages.name(id).equals("no town"), "and a town's own name as ever");
+        helper.succeed();
+    }
+
+    /** [stone486] The stores out of stone: one miner with a load of it comes up now, not all of them, and nobody once there is stone again. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "if75_stone")
+    public static void if75_stone_sent_for(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        UUID id = town(helper, level, 6568000, 4);
+        Villages.Village v = Villages.get(id);
+        Villages.ageForTests(id, Villages.Age.STONE);
+        Villages.forgetStock();
+        com.jrpetty.mcassistant.entity.MineDemand.forgetStoneForTests(id);
+        java.util.List<com.jrpetty.mcassistant.entity.AssistantEntity> folk = Villages.folkOf(id);
+        VillageFolkEntity a = (VillageFolkEntity) folk.get(0), b = (VillageFolkEntity) folk.get(1);
+        a.insertGiven(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 40));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIORITE, 64));   // no use to a builder
+        Villages.forgetStock();
+        boolean few = com.jrpetty.mcassistant.entity.MineDemand.stoneWantedUp(level, a);
+        a.insertGiven(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 40));
+        b.insertGiven(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        boolean load = com.jrpetty.mcassistant.entity.MineDemand.stoneWantedUp(level, a), second = com.jrpetty.mcassistant.entity.MineDemand.stoneWantedUp(level, b);
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        com.jrpetty.mcassistant.entity.Homes.storeForTests(level, v, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64));
+        Villages.forgetStock();
+        com.jrpetty.mcassistant.entity.MineDemand.forgetStoneForTests(id);
+        boolean after = com.jrpetty.mcassistant.entity.MineDemand.stoneWantedUp(level, b);
+        Kit.log("[VT] if75 forty on its back " + few + ", eighty " + load + ", the next miner at once " + second + ", with two stacks in the stores " + after);
+        helper.assertTrue(!few && load, "up with a load worth the walk: " + few + ", " + load);
+        helper.assertTrue(!second && !after, "one at a time, and nobody with stone in the stores: " + second + ", " + after);
+        helper.succeed();
+    }
+
+    /** [post486] A market under an oak's leaves: not one of its posts and beams is a tree to a woodcutter, and the oak beside it is. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "if76_posts")
+    public static void if76_no_tree_of_a_markets_posts(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        UUID id = town(helper, level, 6588000, 4);
+        Villages.Village v = Villages.get(id);
+        net.minecraft.world.level.block.state.BlockState leaf = net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, false).setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1);
+        net.minecraft.world.level.block.state.BlockState log = net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState();
+        BlockPos at = v.centre().offset(34, 0, 0);
+        java.util.List<BlockPos> posts = new java.util.ArrayList<>();
+        for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("market", at, net.minecraft.core.Direction.WEST, 13)) {
+            if (p.style() != com.jrpetty.mcassistant.entity.goal.Blueprints.Style.POST) continue;
+            level.setBlock(p.pos(), log, 2);
+            posts.add(p.pos());
+        }
+        for (BlockPos p : posts) for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            if (level.getBlockState(p.relative(d)).isAir()) level.setBlock(p.relative(d), leaf, 2);
+        }
+        BlockPos oak = at.offset(20, 0, 0);
+        for (int y = 0; y < 5; y++) level.setBlock(oak.above(y), log, 2);
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) level.setBlock(oak.above(4).relative(d), leaf, 2);
+        int before = 0, after = 0;
+        for (BlockPos p : posts) if (com.jrpetty.mcassistant.entity.goal.GatherGoal.tree(level, p)) before++;
+        com.jrpetty.mcassistant.village.Ledger.built(id, "market", at, net.minecraft.core.Direction.WEST);
+        for (BlockPos p : posts) if (com.jrpetty.mcassistant.entity.goal.GatherGoal.tree(level, p)) after++;
+        boolean real = com.jrpetty.mcassistant.entity.goal.GatherGoal.tree(level, oak);
+        Kit.log("[VT] if76 of " + posts.size() + " posts under leaves, trees to a woodcutter: " + before + " with no market in the town's books, " + after + " with it; the oak beside it: " + real);
+        helper.assertTrue(posts.size() >= 8 && before > 0, "posts that pass for a tree by their looks: " + before + " of " + posts.size());
+        helper.assertTrue(after == 0, "none of them a tree once the market is the town's: " + after);
+        helper.assertTrue(real, "the oak beside it a tree all the same");
+        helper.succeed();
+    }
+
+    /** [bare486] A raised house has six bedsteads, not the four of the paper count: a town with its bare ones up there sends for wool for them, for as many as have no bed and a few to come. */
+    @GameTest(template = EMPTY, timeoutTicks = 300, batch = "if77_bare")
+    public static void if77_the_bare_bedsteads_counted(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        Kit.reset(level);
+        UUID id = town(helper, level, 6608000, 6);
+        Villages.Village v = Villages.get(id);
+        int bare = 0;
+        for (int i = 0; i < 2; i++) {
+            BlockPos at = v.centre().offset(34, 0, -12 + 24 * i);
+            com.jrpetty.mcassistant.entity.goal.BuildGoal.stamp(level, "house2", at, net.minecraft.core.Direction.WEST, 13, com.jrpetty.mcassistant.Showcase.painter(com.jrpetty.mcassistant.Showcase.OAK));
+            com.jrpetty.mcassistant.village.Ledger.built(id, "house", at, net.minecraft.core.Direction.WEST);
+            com.jrpetty.mcassistant.village.Ledger.grow(id, at);
+            for (com.jrpetty.mcassistant.entity.goal.BuildGoal.Placement p : com.jrpetty.mcassistant.entity.goal.BuildGoal.plan("house2", at, net.minecraft.core.Direction.WEST, 13)) {
+                if (p.part() != com.jrpetty.mcassistant.entity.goal.BuildGoal.Part.BED) continue;
+                bare++;
+                for (BlockPos q : BlockPos.betweenClosed(p.pos().offset(-1, 0, -1), p.pos().offset(1, 0, 1))) {
+                    if (level.getBlockState(q).is(net.minecraft.tags.BlockTags.BEDS)) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+                }
+            }
+        }
+        int noBed = 0;
+        for (com.jrpetty.mcassistant.entity.AssistantEntity a : Villages.folkOf(id)) if (!a.isBaby() && a.bedPos() == null) noBed++;
+        // As many beds on paper as the town was reckoned to hold (its houses at four each): nothing short by that count.
+        Villages.bedsForTests(id, level.getGameTime(), 200);
+        com.jrpetty.mcassistant.entity.Market.buyWool(level, v, 3);
+        int wanted = com.jrpetty.mcassistant.entity.Market.bedsShort(id);
+        String said = com.jrpetty.mcassistant.entity.Grow.bedPlaces(level, v);
+        Kit.log("[VT] if77 " + bare + " bedsteads bare in two raised houses, " + noBed + " folk with no bed: " + wanted + " beds wanted; " + said);
+        helper.assertTrue(bare > 8, "more bedsteads than four a house: " + bare);
+        helper.assertTrue(noBed > 0 && wanted == Math.min(bare, noBed + 4), "beds wanted for those with none and four to come: " + wanted);
+        helper.assertTrue(said.contains(" " + bare + " bare,"), "the status says so too: " + said);
+        helper.succeed();
     }
 }

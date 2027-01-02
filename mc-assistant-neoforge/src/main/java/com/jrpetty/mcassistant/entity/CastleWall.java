@@ -2022,7 +2022,7 @@ public final class CastleWall {
         if (Villages.headcount(id) < BigWorks.GROWN_AT_LEAST) return false;
         if (!Villages.hasBuilt(id, "storage") && !Villages.hasBuilt(id, "storehouse")) return false;
         // [wall456] (A growing town is always a few beds short: one of a hundred and ninety, nine without, had nobody at its wall for days on end.)
-        return !Market.hungry(id) && Market.bedsShort(id) <= Math.max(2, Villages.headcount(id) / 12);
+        return !Market.hungry(id) && Market.homesShort(id) <= Math.max(2, Villages.headcount(id) / 12);
     }
 
     /** Does the wall stand (most of it laid)? */

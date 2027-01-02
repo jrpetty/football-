@@ -32,6 +32,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
@@ -65,7 +66,7 @@ public final class Crafts {
     static final int EVERY = 400;
     private static final Map<UUID, Integer> LAST = new ConcurrentHashMap<>();
 
-    public static void resetForTests() { LAST.clear(); WATCH_TURN.clear(); }
+    public static void resetForTests() { LAST.clear(); WATCH_TURN.clear(); LAMPS_MADE.clear(); ANVIL.clear(); }
 
     /** [biz30d] Ticks since this folk's last turn at its craft (-1 if it has had none yet). */
     static int sinceTurn(VillageFolkEntity f) {
@@ -99,6 +100,7 @@ public final class Crafts {
         // What goes in and out of the stores while it works is its making, item by item (Economy).
         Economy.openCraft(v.id(), f.stationTask());
         String made = forWatch(level, v, f);                           // [watch89] a guard in his shirt before a bucket for the shop
+        if (made == null) made = forLamps(level, v, f);               // [smith486] then the lamps, then a turn of its own
         if (made != null) {
             Economy.closeCraft();
             return done(f, level, made);
@@ -165,7 +167,7 @@ public final class Crafts {
      */
     @Nullable
     static String forWatch(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
-        if (f.stationTask() != AssistantEntity.StationTask.SMITH || WatchKit.ironOwed(level, v.id()) <= 0) return null;
+        if (f.stationTask() != AssistantEntity.StationTask.SMITH || LAMPS_MADE.contains(f.getUUID()) || WatchKit.ironOwed(level, v.id()) <= 0) return null;
         int turn = WATCH_TURN.getOrDefault(f.getUUID(), 0);
         if (turn >= WATCH_TURNS) { WATCH_TURN.remove(f.getUUID()); return null; }
         int watch = Math.max(1, guards(v));
@@ -300,7 +302,7 @@ public final class Crafts {
     }
 
     private static String name(ItemStack s) {
-        return (s.getCount() > 1 ? s.getCount() + " " : "a ") + s.getHoverName().getString().toLowerCase();
+        return com.jrpetty.mcassistant.village.Wording.tidy((s.getCount() > 1 ? s.getCount() + " " : "a ") + s.getHoverName().getString().toLowerCase());
     }
 
     static String named(ItemStack s) {
@@ -492,12 +494,6 @@ public final class Crafts {
             new Smithing(Items.DIAMOND_CHESTPLATE, Items.DIAMOND, 8, 0, 0, 0),
             new Smithing(Items.DIAMOND_LEGGINGS, Items.DIAMOND, 7, 0, 0, 0),
             new Smithing(Items.DIAMOND_BOOTS, Items.DIAMOND, 4, 0, 0, 0));
-        // [lamps484] One turn in four to the lamps while the town's buildings want them: with a watch of thirty-six to arm there was never a turn left
-        // over, and a town with four hundred torches and two hundred bars had sixty lamps wanting in its houses and not a lantern made.
-        if ((level.getGameTime() / EVERY) % 4 == 3) {
-            String lamps = lampTurn(level, v);
-            if (lamps != null) return lamps;
-        }
         // The watch's bows and arrows, turn about with the iron work: a guard on the wall with
         // nothing to shoot is no guard, and a miner with a broken pick is no miner.
         boolean fletchFirst = (level.getGameTime() / EVERY) % 2 == 0;
@@ -566,6 +562,63 @@ public final class Crafts {
     private static final int IRON_PLENTY = 256;
     /** [lamps484] Bars kept back from the lamps its buildings are dark for: the next pick. And how many lamps the smith makes at a turn. */
     private static final int LAMP_IRON = 3, LAMPS_A_TURN = 4;
+
+    /** [smith486] The smiths whose last turn went to the lamps: the next is their own. */
+    private static final Set<UUID> LAMPS_MADE = ConcurrentHashMap.newKeySet();
+
+    /**
+     * [smith486] The smith's turn at the lamps: after its three at the watch's iron, or turn about with its own work when the watch wants
+     * nothing, before its shop's shelf, the pets' collars and the lutes. It came last of all, one turn in four of what was left: a town of
+     * three hundred with sixty lamps wanting in its houses, fifty bars and sixteen hundred torches made one lantern in a week. The town's
+     * order and no cost to it: the lanterns go into the stores the iron came out of, so a town in debt has them made like any other.
+     */
+    @Nullable
+    private static String forLamps(ServerLevel level, Villages.Village v, VillageFolkEntity f) {
+        if (f.stationTask() != AssistantEntity.StationTask.SMITH || LAMPS_MADE.remove(f.getUUID())) return null;
+        Enterprise.offDuty(true);
+        try (Accounts.Scope s = Accounts.as(Accounts.Dept.WORKS, Accounts.Purpose.WORK)) {
+            String made = TownBudget.earning(() -> lampTurn(level, v));
+            if (made != null) LAMPS_MADE.add(f.getUUID());
+            return made;
+        } finally {
+            Enterprise.offDuty(false);
+        }
+    }
+
+    /** {looked at, work waiting} by town. */
+    private static final Map<UUID, long[]> ANVIL = new ConcurrentHashMap<>();
+
+    /**
+     * [smith486] Is this a smith with the town's iron waiting on it: lamps its houses are dark for, or arms the watch goes without, and the
+     * bars for them in the stores? Then it stays at its anvil (TownJobs). Rowanleigh's best smith laid wall all day, one of three in a town
+     * of three hundred. Looked at every half minute.
+     */
+    static boolean anvilWaits(ServerLevel level, VillageFolkEntity f) {
+        UUID id = f.ownerId();
+        Villages.Village v = f.stationTask() == AssistantEntity.StationTask.SMITH && id != null ? Villages.get(id) : null;
+        if (v == null) return false;
+        long now = level.getGameTime();
+        long[] k = ANVIL.get(id);
+        if (k == null || now - k[0] >= 600 || now < k[0]) {
+            int iron = stock(level, v, s -> s.is(Items.IRON_INGOT));
+            boolean lamps = iron >= 1 + LAMP_IRON && lampsShort(level, v);
+            k = new long[]{ now, lamps || iron >= WatchKit.IRON_SHORT && WatchKit.ironOwed(level, id) > 0 ? 1 : 0 };
+            ANVIL.put(id, k);
+        }
+        return k[1] != 0;
+    }
+
+    /** Tests: the same, looked at now. */
+    public static boolean anvilWaitsForTests(ServerLevel level, VillageFolkEntity f) {
+        ANVIL.clear();
+        return anvilWaits(level, f);
+    }
+
+    /** Fewer lanterns in the stores than the buildings are dark for (up to four times what is kept), and torches to make them of? */
+    private static boolean lampsShort(ServerLevel level, Villages.Village v) {
+        int dark = Restore.darkPlaces(v.id());
+        return dark > 4 && stock(level, v, s -> s.is(Items.LANTERN)) < Math.min(4 * LANTERNS_KEPT, dark) && stock(level, v, s -> s.is(Items.TORCH)) >= 1;
+    }
 
     /** [lamps484] Lanterns for the buildings that are dark without them, whatever else the iron is being put by for: it is less than a bar a lamp. */
     @Nullable
@@ -672,7 +725,8 @@ public final class Crafts {
             // always came first, and the stores never held the twelve a chestplate waited for).
             boolean watchs = !diamond && owed > 0 && WatchKit.goesWithout(level, v, it);
             if (!watchs && !diamond && owed > 0 && it != Items.IRON_PICKAXE && bars < w.bars() + 4 + Math.min(owed, 8)) continue;
-            if (bars < w.bars() + (watchs ? 0 : diamond ? 2 : 4)) continue;             // a few kept back for the village
+            // [smith486] The watch's piece leaves the lamps' few bars: thirty-eight guards' armour took forty-nine of a morning's fifty-four.
+            if (bars < w.bars() + (watchs ? lampsShort(level, v) ? LAMPS_A_TURN + LAMP_IRON : 0 : diamond ? 2 : 4)) continue;   // a few kept back for the village
             // [growth24] While the age's iron is put by, an iron pick only past the rack's own mark for it (Picks.ironFor: three
             // dozen and more), and a blade only past the smith's sixteen: stone picks cut iron ore, and the rack keeps them
             // (Toolrack). The forge made an iron pick for the stores whenever it held seven bars, the miners wore them out at
@@ -756,7 +810,7 @@ public final class Crafts {
         // [let465] And while houses stand empty for want of a bed, with folk on the list for them (most of those have a spare bed to sleep in
         // at somebody else's, and the town thought nobody was without).
         int toLet = Homes.bedsToLet(v.id());
-        boolean bedsFirst = (bedded < adults || toLet > 0) && bedded < Villages.bedsPlanned(v.id());
+        boolean bedsFirst = (bedded < adults || toLet > 0) && (bedded < Villages.bedsPlanned(v.id()) || Grow.bareBeds(v.id()) > 0);   // [bare486]
         int beds = stock(level, v, s -> s.is(ItemTags.BEDS));
         // What it can make, and how well, is its years at the loom (Craftsmanship).
         int skill = f.veteranLevel();

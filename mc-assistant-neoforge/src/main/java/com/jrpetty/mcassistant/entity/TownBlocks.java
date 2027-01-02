@@ -273,6 +273,22 @@ public final class TownBlocks {
     /** [rubble453] Is this a cell of a building's own drawing (its walls, its floor, its roof)? */
     static boolean ofADrawing(Level level, Villages.Village v, BlockPos pos) { return here(level, v, pos).designCell; }
 
+    /**
+     * [post486] Is this a cell that some town's drawing puts something at, of a building up or going up (not its wall: a tree stands on a wall's
+     * line often enough till the wall's crew has it down)? A log there is that building's post or beam, whatever leaves hang over it.
+     */
+    public static boolean drawn(Level level, BlockPos pos) {
+        if (level.isClientSide) return false;
+        for (Villages.Village o : Villages.every()) {
+            if (!o.dim().equals(level.dimension())) continue;
+            int reach = CityGrowth.reach(o.id()) + 8;
+            if (Math.abs(pos.getX() - o.centre().getX()) > reach || Math.abs(pos.getZ() - o.centre().getZ()) > reach) continue;
+            Here h = here(level, o, pos);
+            if (h.designCell && h.owner != null && !h.owner.building.structure().equals("fortify")) return true;
+        }
+        return false;
+    }
+
     /** The town whose ground this is (its heart within the plan's reach), or null. */
     @Nullable
     public static Villages.Village townAt(Level level, BlockPos pos) {

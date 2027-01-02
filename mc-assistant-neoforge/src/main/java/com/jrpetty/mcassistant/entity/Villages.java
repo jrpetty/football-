@@ -230,7 +230,8 @@ public final class Villages {
     };
 
     /** A village's name: its own, the same for ever, worked out from who it is. */
-    public static String name(UUID villageId) {
+    public static String name(@Nullable UUID villageId) {
+        if (villageId == null) return "no town";                       // [guest486] a traveller's: one at the inn failed every tick finding its bed taken
         String given = com.jrpetty.mcassistant.village.Ledger.note(villageId, "name");
         if (given != null && !given.isEmpty()) return given;
         long a = villageId.getMostSignificantBits(), b = villageId.getLeastSignificantBits();

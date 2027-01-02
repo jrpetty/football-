@@ -8168,6 +8168,11 @@ public class VillageFolkEntity extends AssistantEntity {
         return storesDeposit();
     }
 
+    /** [stone486] Into the town's stores with what it carries, not its own work chest. */
+    public Job toTheStores() {
+        return storesDeposit();
+    }
+
     @Override
     public Job villageDepositJob() {
         return usesVillageStores() ? outputDeposit() : null;

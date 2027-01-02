@@ -905,6 +905,12 @@ public class GatherGoal extends Goal {
      */
     public static boolean tree(net.minecraft.world.level.Level level, BlockPos pos) {
         if (worked(level.getBlockState(pos)) || inAWall(level, pos)) return false;                    // [walls429]
+        // [post486] Nor the bare post of an open building, with nothing but air round it: a market's posts and the beams on them, sixty-six logs,
+        // went one after another to a woodcutter for the leaves of the oak beside it. (Its drawing asked last: only of what would be a tree's.)
+        return crowned(level, pos) && !com.jrpetty.mcassistant.entity.TownBlocks.drawn(level, pos);
+    }
+
+    private static boolean crowned(net.minecraft.world.level.Level level, BlockPos pos) {
         if (crownOver(level, pos, false)) return true;
         // An acacia leans: the trunk goes on one across and one up, and its crown is too far over for the straight look.
         BlockPos at = pos;
